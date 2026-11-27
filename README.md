@@ -90,7 +90,11 @@ CI báo lỗi nếu đổi model mà quên tạo migration.
 - Trang lọc phụ và trang tìm kiếm: `noindex, follow` + canonical về trang danh mục.
 - Tin đã bán vẫn giữ trang (nhãn "Đã bán" + tin tương tự).
 
-## Triển khai (dự kiến)
+## Triển khai
+
+Server test (staging) tự deploy khi push lên `main`: xem hướng dẫn cài đặt trong [deploy/README.md](deploy/README.md).
+
+Production (dự kiến):
 
 - 1 VPS Linux (Ubuntu 24.04), Docker Compose: web (Next standalone) + api + PostgreSQL; Cloudflare đứng trước, chỉ nhận traffic từ Cloudflare.
 - Backup PostgreSQL hằng ngày lên R2 (bắt buộc vì DB nằm chung máy).

@@ -1,0 +1,31 @@
+# Caddy tự xin và gia hạn chứng chỉ HTTPS (Let's Encrypt) cho 2 tên miền dưới đây.
+# Yêu cầu: DNS của staging.<DOMAIN> và api-staging.<DOMAIN> trỏ về IP server.
+# Nếu dùng Cloudflare: lúc đầu để "DNS only" (đám mây xám) cho chắc chắn xin được chứng chỉ.
+
+(staging_common) {
+	encode zstd gzip
+	# Staging không bao giờ được Google index (tránh lộ bản dở và trùng nội dung với trang thật).
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	log {
+		output stdout
+		format console
+	}
+}
+
+staging.{$DOMAIN} {
+	import staging_common
+	# Chỉ người có mật khẩu mới xem được web staging.
+	basic_auth {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+	reverse_proxy web:3000
+}
+
+# API không đặt mật khẩu: trình duyệt gọi trực tiếp (Xem thêm, lượt xem) và chỉ trả dữ liệu mẫu công khai.
+api-staging.{$DOMAIN} {
+	import staging_common
+	reverse_proxy api:8080
+}

@@ -1,0 +1,77 @@
+# Server staging: web (Next.js) + api (ASP.NET Core) + PostgreSQL/PostGIS, Caddy đứng trước lo HTTPS.
+# Đặt tại /opt/tuxinh trên server cùng file .env (xem .env.example cùng thư mục).
+# GitHub Actions deploy bằng: docker compose pull && docker compose up -d
+name: tuxinh-staging
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+      BASIC_AUTH_USER: ${BASIC_AUTH_USER}
+      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+      - api
+
+  web:
+    image: ghcr.io/${GHCR_OWNER}/tuxinh-web:${IMAGE_TAG:-staging}
+    restart: unless-stopped
+    environment:
+      # Next.js gọi API qua mạng nội bộ Docker, không đi vòng ra Internet.
+      API_URL: http://api:8080
+    expose:
+      - "3000"
+    depends_on:
+      - api
+
+  api:
+    image: ghcr.io/${GHCR_OWNER}/tuxinh-api:${IMAGE_TAG:-staging}
+    restart: unless-stopped
+    environment:
+      # Môi trường Staging: cấu hình bảo mật như production (HSTS, không có trang tài liệu API), nhưng có dữ liệu mẫu.
+      ASPNETCORE_ENVIRONMENT: Staging
+      ConnectionStrings__Main: Host=db;Port=5432;Database=tuxinh;Username=tuxinh;Password=${POSTGRES_PASSWORD}
+      Database__MigrateOnStartup: "true"
+      Database__SeedDemoData: "true"
+      Storage__PublicBaseUrl: ${IMAGE_BASE_URL:-}
+      Cors__AllowedOrigins__0: https://staging.${DOMAIN}
+      # Caddy nằm trong mạng Docker (dải 172.16.0.0/12): tin header X-Forwarded-For từ nó.
+      ReverseProxy__KnownNetworks__0: 172.16.0.0/12
+      Sentry__Dsn: ${SENTRY_DSN:-}
+    expose:
+      - "8080"
+    volumes:
+      - api-logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tuxinh
+      POSTGRES_USER: tuxinh
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # Không mở cổng DB ra ngoài; chỉ api trong mạng Docker kết nối được.
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tuxinh -d tuxinh"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  caddy-data:
+  caddy-config:
+  db-data:
+  api-logs:

@@ -8,8 +8,12 @@ RUN dotnet publish src/TuXinh.Api/TuXinh.Api.csproj -c Release -o /app --no-rest
 
 # Image chạy: chỉ runtime ASP.NET, user không phải root.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# Npgsql nạp thư viện GSSAPI (Kerberos) lúc kết nối; thiếu thì log báo lỗi libgssapi_krb5.so.2.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-ENV ASPNETCORE_URLS=http://+:8080 \
+ENV ASPNETCORE_HTTP_PORTS=8080 \
     ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_gcServer=1 \
     Logging__FilePath=/app/logs

@@ -1,0 +1,111 @@
+# Tự deploy lên server staging sau khi CI trên nhánh main chạy XANH.
+# Chưa khai báo biến STAGING_DOMAIN (Settings → Secrets and variables → Actions → Variables) thì workflow tự bỏ qua.
+# Cần khai báo: xem deploy/README.md.
+name: Deploy staging
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: # cho phép bấm deploy tay trên tab Actions
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false # không cắt ngang một lần deploy đang chạy
+
+jobs:
+  build:
+    if: vars.STAGING_DOMAIN != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      owner: ${{ steps.meta.outputs.owner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - id: meta
+        run: |
+          echo "tag=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Đăng nhập GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build + push API
+        run: |
+          image=ghcr.io/${{ steps.meta.outputs.owner }}/tuxinh-api
+          docker build ./backend \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            -t $image:${{ steps.meta.outputs.tag }} -t $image:staging
+          docker push --all-tags $image
+
+      - name: Build + push web
+        run: |
+          image=ghcr.io/${{ steps.meta.outputs.owner }}/tuxinh-web
+          docker build ./frontend \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --build-arg NEXT_PUBLIC_SITE_URL=https://staging.${{ vars.STAGING_DOMAIN }} \
+            --build-arg NEXT_PUBLIC_API_URL=https://api-staging.${{ vars.STAGING_DOMAIN }} \
+            --build-arg NEXT_PUBLIC_IMAGE_URL=${{ vars.STAGING_IMAGE_URL }} \
+            -t $image:${{ steps.meta.outputs.tag }} -t $image:staging
+          docker push --all-tags $image
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          sparse-checkout: deploy
+
+      - name: Chuẩn bị SSH
+        run: |
+          install -d -m 700 ~/.ssh
+          echo "${{ secrets.STAGING_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          # Vân tay server khai báo sẵn (không dùng ssh-keyscan lúc chạy để tránh bị giả mạo server).
+          echo "${{ secrets.STAGING_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Chép cấu hình + khởi động bản mới
+        env:
+          HOST: ${{ vars.STAGING_HOST }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          ssh_opts="-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes"
+          scp $ssh_opts deploy/staging/docker-compose.yml deploy/staging/Caddyfile "deploy@$HOST:/opt/tuxinh/"
+          # Token chỉ sống trong lần chạy này: server đăng nhập registry để kéo image private, xong thì đăng xuất.
+          ssh $ssh_opts "deploy@$HOST" "set -e
+            cd /opt/tuxinh
+            echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+            export IMAGE_TAG='$TAG'
+            docker compose pull
+            docker compose up -d --remove-orphans
+            docker logout ghcr.io
+            docker image prune -f
+            # Làm nóng: trang dựng lúc build chưa có dữ liệu (CI không có API). Gọi vài lần để Next dựng lại bằng
+            # dữ liệu thật trước khi người dùng / Google vào. Gọi trong mạng nội bộ nên không vướng mật khẩu staging.
+            for i in \$(seq 1 30); do docker compose exec -T web wget -qO- http://api:8080/health/ready >/dev/null 2>&1 && break; sleep 3; done
+            # Lần gọi đầu nhận bản cũ và kích hoạt dựng lại nền (lần đầu API còn lạnh, mất vài giây): lặp tới khi trang chủ có tin.
+            for i in \$(seq 1 20); do
+              docker compose exec -T web wget -qO- http://localhost:3000/ 2>/dev/null | grep -q 'class=\"card' && { echo 'Trang chu da co du lieu'; break; }
+              sleep 3
+            done
+            docker compose exec -T web wget -qO /dev/null http://localhost:3000/sitemap.xml || true"
+
+      - name: Kiểm tra API đã sẵn sàng
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "https://api-staging.${{ vars.STAGING_DOMAIN }}/health/ready"; then echo; echo "Deploy OK"; exit 0; fi
+            sleep 5
+          done
+          echo "API không sẵn sàng sau 150 giây — xem log: docker compose logs api" >&2
+          exit 1
