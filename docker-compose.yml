@@ -1,4 +1,4 @@
-# Môi trường chạy trên máy dev: PostgreSQL + PostGIS, MinIO (thay Cloudflare R2, cùng API S3), Mailpit (xem email gửi đi).
+# Môi trường chạy trên máy dev: PostgreSQL + PostGIS, Mailpit (xem email gửi đi).
 # Chạy:  docker compose up -d
 # API:   cd backend && dotnet run --project src/TuXinh.Api   (tự migrate + seed dữ liệu mẫu)
 # Web:   cd frontend && npm run dev
@@ -20,17 +20,8 @@ services:
       interval: 5s
       retries: 10
 
-  storage:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-tuxinh}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-tuxinh_dev_secret}
-    ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
-    volumes:
-      - storage-data:/data
+  # Kho ảnh S3 trên máy dev: MinIO đã ngừng phát hành image miễn phí (Docker Hub, quay.io đều bị chặn, 11/2026).
+  # Chọn kho S3 thay thế ở mốc 4 (đăng tin có ảnh); mốc 1 chưa cần.
 
   mail:
     image: axllent/mailpit:latest
@@ -40,4 +31,3 @@ services:
 
 volumes:
   db-data:
-  storage-data:

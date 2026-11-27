@@ -9,7 +9,7 @@ Web rao vặt thời trang nữ đã qua sử dụng, giai đoạn 1 (miễn ph�
 | Database | PostgreSQL 17 + PostGIS, `pg_trgm`, `unaccent` (EF Core + Npgsql) |
 | Job nền | Hangfire, lưu trong chính PostgreSQL (không cần Redis) |
 | Log / lỗi | Serilog (console + file xoay vòng), Sentry (bật khi có DSN) |
-| Ảnh | Cloudflare R2 (API S3) — máy dev dùng MinIO |
+| Ảnh | Cloudflare R2 (API S3) — kho S3 cho máy dev chọn ở mốc 4 (MinIO đã ngừng phát hành image miễn phí) |
 | CDN / WAF | Cloudflare |
 | CI | GitHub Actions (`.github/workflows/ci.yml`) |
 
@@ -18,7 +18,7 @@ Web rao vặt thời trang nữ đã qua sử dụng, giai đoạn 1 (miễn ph�
 Cần: .NET SDK 10, Node 22 (tối thiểu 20.9), Docker Desktop.
 
 ```bash
-docker compose up -d                                  # PostgreSQL+PostGIS, MinIO, Mailpit
+docker compose up -d                                  # PostgreSQL+PostGIS, Mailpit
 cd backend && dotnet run --project src/TuXinh.Api     # http://localhost:5080 — tự migrate + seed dữ liệu mẫu
 cd frontend && npm install && npm run dev             # http://localhost:3000
 ```
@@ -100,7 +100,7 @@ CI báo lỗi nếu đổi model mà quên tạo migration.
 
 | Mốc | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Khung dự án, DB, design token, trang chủ / danh sách / chi tiết, dữ liệu mẫu | **Đã có code, chưa chạy thử với DB thật** |
+| 1 | Khung dự án, DB, design token, trang chủ / danh sách / chi tiết, dữ liệu mẫu | **Xong, đã chạy thử với PostgreSQL thật** (chưa thử trên trình duyệt thật) |
 | 2 | Bộ lọc đầy đủ (đếm kết quả trước khi áp dụng), gợi ý từ khoá, chịu lỗi gõ, lưu tìm kiếm | Chưa làm |
 | 3 | Đăng ký/đăng nhập (email, Facebook, Zalo), JWT + refresh token, hồ sơ, trang người bán, đồng ý điều khoản | Chưa làm |
 | 4 | Đăng tin, xử lý ảnh, chặn tin trùng, giới hạn tin/ngày, làm mới tin | Chưa làm |

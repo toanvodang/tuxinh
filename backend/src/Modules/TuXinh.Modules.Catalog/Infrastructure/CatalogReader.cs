@@ -61,18 +61,19 @@ internal sealed class CatalogReader(AppDbContext db, HybridCache cache) : ICatal
     public async Task<IReadOnlyList<WardDto>> GetWardsAsync(string provinceCode, CancellationToken ct) =>
         await cache.GetOrCreateAsync(
             $"catalog:wards:{provinceCode}",
-            async token => await db.Set<Ward>().AsNoTracking()
-                .Where(w => w.ProvinceCode == provinceCode)
-                .OrderBy(w => w.Name)
-                .Select(w => new WardDto(w.Code, w.ProvinceCode, w.Name, w.Slug, w.Center.Y, w.Center.X))
-                .ToListAsync(token),
+            async token => (await db.Set<Ward>().AsNoTracking()
+                    .Where(w => w.ProvinceCode == provinceCode)
+                    .OrderBy(w => w.Name)
+                    .ToListAsync(token))
+                .Select(ToDto)
+                .ToList(),
             CacheOptions, Tags, ct);
 
-    public async Task<WardDto?> GetWardAsync(string wardCode, CancellationToken ct) =>
-        await db.Set<Ward>().AsNoTracking()
-            .Where(w => w.Code == wardCode)
-            .Select(w => new WardDto(w.Code, w.ProvinceCode, w.Name, w.Slug, w.Center.Y, w.Center.X))
-            .FirstOrDefaultAsync(ct);
+    public async Task<WardDto?> GetWardAsync(string wardCode, CancellationToken ct)
+    {
+        var ward = await db.Set<Ward>().AsNoTracking().FirstOrDefaultAsync(w => w.Code == wardCode, ct);
+        return ward is null ? null : ToDto(ward);
+    }
 
     public async Task<IReadOnlyDictionary<string, WardDto>> GetWardsByCodesAsync(IReadOnlyCollection<string> wardCodes, CancellationToken ct)
     {
@@ -81,11 +82,12 @@ internal sealed class CatalogReader(AppDbContext db, HybridCache cache) : ICatal
             return new Dictionary<string, WardDto>();
         }
 
-        return await db.Set<Ward>().AsNoTracking()
-            .Where(w => wardCodes.Contains(w.Code))
-            .Select(w => new WardDto(w.Code, w.ProvinceCode, w.Name, w.Slug, w.Center.Y, w.Center.X))
-            .ToDictionaryAsync(w => w.Code, ct);
+        var wards = await db.Set<Ward>().AsNoTracking().Where(w => wardCodes.Contains(w.Code)).ToListAsync(ct);
+        return wards.ToDictionary(w => w.Code, ToDto);
     }
+
+    // Đọc nguyên điểm rồi tách toạ độ trong C#: ST_X/ST_Y của PostGIS chỉ nhận geometry, cột ở đây là geography.
+    private static WardDto ToDto(Ward w) => new(w.Code, w.ProvinceCode, w.Name, w.Slug, w.Center.Y, w.Center.X);
 
     public async Task<IReadOnlyDictionary<string, AttributeDto>> GetAttributeLookupAsync(CancellationToken ct)
     {
