@@ -1,0 +1,113 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.Extensions.Caching.Hybrid;
+
+namespace TuXinh.Persistence.Settings;
+
+/// <summary>Cấu hình hệ thống admin sửa được trong trang quản trị (giới hạn tin/ngày, push, hệ số HOT...).</summary>
+public sealed class AppSetting
+{
+    public required string Key { get; init; }
+    public required string Value { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public Guid? UpdatedBy { get; set; }
+}
+
+internal sealed class AppSettingConfiguration : IEntityTypeConfiguration<AppSetting>
+{
+    public void Configure(EntityTypeBuilder<AppSetting> b)
+    {
+        b.ToTable("settings", "platform");
+        b.HasKey(x => x.Key);
+        b.Property(x => x.Key).HasMaxLength(100);
+        b.Property(x => x.Value).HasColumnType("jsonb");
+    }
+}
+
+public interface IAppSettings
+{
+    Task<T> GetAsync<T>(string key, T fallback, CancellationToken ct = default);
+}
+
+internal sealed class AppSettings(AppDbContext db, HybridCache cache) : IAppSettings
+{
+    public const string CacheTag = "settings";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly HybridCacheEntryOptions Options = new()
+    {
+        Expiration = TimeSpan.FromMinutes(2),
+        LocalCacheExpiration = TimeSpan.FromSeconds(60),
+    };
+
+    public async Task<T> GetAsync<T>(string key, T fallback, CancellationToken ct = default)
+    {
+        var all = await cache.GetOrCreateAsync(
+            "platform:settings",
+            async token => await db.Set<AppSetting>().AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.Value, token),
+            Options, [CacheTag], ct);
+
+        if (!all.TryGetValue(key, out var raw))
+        {
+            return fallback;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<T>(raw, Json) ?? fallback;
+        }
+        catch (JsonException)
+        {
+            return fallback;
+        }
+    }
+}
+
+public static class SettingKeys
+{
+    public const string MaxImages = "listing.max_images";
+    public const string MaxImageMb = "listing.max_image_mb";
+    public const string DailyLimit = "listing.daily_limit";
+    public const string ExpireDays = "listing.expire_days";
+    public const string BumpCooldownHours = "bump.cooldown_hours";
+    public const string BumpDailyPerUser = "bump.daily_per_user";
+    public const string ModerationMode = "moderation.mode";
+    public const string ReportAutoHideThreshold = "reports.auto_hide_threshold";
+    public const string HotWeights = "hot.weights";
+    public const string HotMaxPerSeller = "hot.max_per_seller";
+}
+
+public sealed record DailyLimitSetting(int Basic, int PhoneVerified);
+
+public sealed record HotWeightsSetting(int View, int Favorite, int Contact);
+
+/// <summary>Giá trị mặc định theo tài liệu yêu cầu; chỉ thêm key còn thiếu, không ghi đè giá trị admin đã sửa.</summary>
+internal sealed class PlatformSeeder(TimeProvider clock) : IDataSeeder
+{
+    public int Order => 0;
+
+    public async Task SeedAsync(AppDbContext db, bool includeDemoData, CancellationToken ct)
+    {
+        var defaults = new Dictionary<string, string>
+        {
+            [SettingKeys.MaxImages] = "10",
+            [SettingKeys.MaxImageMb] = "10",
+            [SettingKeys.DailyLimit] = """{"basic":5,"phoneVerified":20}""",
+            [SettingKeys.ExpireDays] = "30",
+            [SettingKeys.BumpCooldownHours] = "24",
+            [SettingKeys.BumpDailyPerUser] = "5",
+            [SettingKeys.ModerationMode] = "\"hybrid\"",
+            [SettingKeys.ReportAutoHideThreshold] = "3",
+            [SettingKeys.HotWeights] = """{"view":1,"favorite":3,"contact":5}""",
+            [SettingKeys.HotMaxPerSeller] = "2",
+        };
+
+        var existing = await db.Set<AppSetting>().Select(s => s.Key).ToListAsync(ct);
+        foreach (var (key, value) in defaults.Where(d => !existing.Contains(d.Key)))
+        {
+            db.Add(new AppSetting { Key = key, Value = value, UpdatedAt = clock.GetUtcNow() });
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+}

@@ -1,0 +1,43 @@
+using Microsoft.EntityFrameworkCore;
+using TuXinh.Persistence.Outbox;
+
+namespace TuXinh.Persistence;
+
+/// <summary>
+/// Mỗi module tự khai báo entity của mình qua <see cref="IModelContributor"/> và dùng schema riêng
+/// (catalog, users, listings...). Persistence không tham chiếu module nào, nên thêm module mới không sửa lõi.
+/// Một DbContext chung giúp giao dịch xuyên module (vd: lưu tin + ghi outbox) nằm trong một transaction.
+/// </summary>
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IEnumerable<IModelContributor> contributors)
+    : DbContext(options)
+{
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasPostgresExtension("postgis");
+        modelBuilder.HasPostgresExtension("pg_trgm");
+        modelBuilder.HasPostgresExtension("unaccent");
+
+        modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
+        modelBuilder.ApplyConfiguration(new Settings.AppSettingConfiguration());
+
+        foreach (var contributor in contributors)
+        {
+            contributor.Configure(modelBuilder);
+        }
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Tiền VND không có phần lẻ; numeric để chính xác tuyệt đối (yêu cầu mục 10 cho thanh toán sau này).
+        configurationBuilder.Properties<decimal>().HavePrecision(14, 0);
+        // Chuỗi: PostgreSQL lưu text không giới hạn hiệu năng như varchar; độ dài được kiểm ở tầng API.
+    }
+}
+
+/// <summary>Module đăng ký entity của mình vào model chung.</summary>
+public interface IModelContributor
+{
+    void Configure(ModelBuilder modelBuilder);
+}

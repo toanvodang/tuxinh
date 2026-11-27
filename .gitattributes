@@ -1,0 +1,9 @@
+# Repo chạy trên Linux (Docker, CI): lưu mọi file chữ với xuống dòng LF, kể cả khi sửa trên Windows.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff2 binary

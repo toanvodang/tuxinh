@@ -1,0 +1,70 @@
+import type { Metadata, Viewport } from "next";
+import { Be_Vietnam_Pro, Dancing_Script } from "next/font/google";
+import { BottomNav } from "@/components/BottomNav";
+import { Footer } from "@/components/Footer";
+import { Header } from "@/components/Header";
+import { themeInitScript } from "@/components/theme";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
+import "./globals.css";
+
+// Font tự host lúc build (next/font): không gọi Google Fonts lúc chạy, không nháy font, đủ dấu tiếng Việt.
+const sans = Be_Vietnam_Pro({
+  subsets: ["vietnamese", "latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const script = Dancing_Script({
+  subsets: ["vietnamese", "latin"],
+  weight: ["700"],
+  variable: "--font-script",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: { default: `${SITE_NAME} – ${SITE_TAGLINE}`, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "vi_VN",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} – ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+    url: "/",
+  },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#16121a" },
+  ],
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    // suppressHydrationWarning: script bên dưới đặt data-theme trước khi React chạy.
+    <html lang="vi" className={`${sans.variable} ${script.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body>
+        <a href="#main" className="skip-link">
+          Bỏ qua, tới nội dung chính
+        </a>
+        <Header />
+        <main id="main">{children}</main>
+        <Footer />
+        <BottomNav />
+      </body>
+    </html>
+  );
+}

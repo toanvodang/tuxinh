@@ -1,0 +1,91 @@
+using Microsoft.EntityFrameworkCore;
+using TuXinh.Modules.Listings.Domain;
+using TuXinh.Persistence;
+
+namespace TuXinh.Modules.Listings.Infrastructure;
+
+internal sealed class ListingsModelContributor : IModelContributor
+{
+    public const string Schema = "listings";
+
+    // Index một phần chỉ chứa tin đang hiển thị: nhỏ, nóng trong RAM dù bảng có hàng triệu tin đã bán/hết hạn.
+    private const string ActiveOnly = "status = 'Active'";
+
+    public void Configure(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Listing>(b =>
+        {
+            b.ToTable("listings", Schema, t =>
+            {
+                t.HasCheckConstraint("ck_listings_price", "price >= 0 AND price <= 1000000000");
+                t.HasCheckConstraint("ck_listings_title_len", "char_length(title) BETWEEN 5 AND 120");
+                t.HasCheckConstraint("ck_listings_desc_len", "char_length(description) <= 5000");
+                t.HasCheckConstraint("ck_listings_youtube", "youtube_id IS NULL OR youtube_id ~ '^[A-Za-z0-9_-]{11}$'");
+            });
+            b.HasKey(x => x.Id);
+            b.Ignore(x => x.DomainEvents);
+
+            b.Property(x => x.Seq).UseIdentityAlwaysColumn();
+            b.HasIndex(x => x.Seq).IsUnique();
+
+            b.Property(x => x.Title).HasMaxLength(120);
+            b.Property(x => x.Slug).HasMaxLength(100);
+            b.Property(x => x.Description).HasMaxLength(5000);
+            b.Property(x => x.Attributes).HasColumnType("jsonb");
+            b.Property(x => x.ProvinceCode).HasMaxLength(50);
+            b.Property(x => x.WardCode).HasMaxLength(80);
+            b.Property(x => x.Location).HasColumnType("geography (point, 4326)");
+            b.Property(x => x.YoutubeId).HasMaxLength(11);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.StatusReason).HasMaxLength(500);
+
+            b.HasMany(x => x.Images).WithOne().HasForeignKey(i => i.ListingId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Images).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            // Phân trang keyset: (bumped_at DESC, seq DESC) cho "mới làm mới".
+            b.HasIndex(x => new { x.BumpedAt, x.Seq }).IsDescending(true, true).HasFilter(ActiveOnly)
+                .HasDatabaseName("ix_listings_feed");
+            b.HasIndex(x => new { x.CategoryId, x.BumpedAt, x.Seq }).IsDescending(false, true, true).HasFilter(ActiveOnly)
+                .HasDatabaseName("ix_listings_category_feed");
+            b.HasIndex(x => new { x.ProvinceCode, x.BumpedAt, x.Seq }).IsDescending(false, true, true).HasFilter(ActiveOnly)
+                .HasDatabaseName("ix_listings_province_feed");
+            b.HasIndex(x => new { x.Price, x.Seq }).HasFilter(ActiveOnly).HasDatabaseName("ix_listings_price");
+            b.HasIndex(x => new { x.SellerId, x.Status, x.UpdatedAt }).HasDatabaseName("ix_listings_seller");
+            b.HasIndex(x => x.ExpiresAt).HasFilter(ActiveOnly).HasDatabaseName("ix_listings_expiry");
+
+            // Lọc thuộc tính bằng @> (JSONB containment) — jsonb_path_ops nhỏ và nhanh hơn GIN mặc định.
+            b.HasIndex(x => x.Attributes).HasMethod("gin").HasOperators("jsonb_path_ops").HasFilter(ActiveOnly)
+                .HasDatabaseName("ix_listings_attributes");
+
+            // Tìm từ khoá: ILIKE '%...%' và similarity() đều dùng được index trigram.
+            b.HasIndex(x => x.SearchText).HasMethod("gin").HasOperators("gin_trgm_ops").HasFilter(ActiveOnly)
+                .HasDatabaseName("ix_listings_search_trgm");
+
+            // Lọc bán kính (ST_DWithin) và sắp theo khoảng cách (PostGIS).
+            b.HasIndex(x => x.Location).HasMethod("gist").HasFilter(ActiveOnly).HasDatabaseName("ix_listings_location");
+        });
+
+        modelBuilder.Entity<ListingImage>(b =>
+        {
+            b.ToTable("listing_images", Schema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.StorageKey).HasMaxLength(200);
+            b.HasIndex(x => new { x.ListingId, x.SortOrder });
+        });
+
+        modelBuilder.Entity<ListingActivityHourly>(b =>
+        {
+            b.ToTable("listing_activity_hourly", Schema);
+            b.HasKey(x => new { x.ListingId, x.HourStart });
+            b.HasIndex(x => x.HourStart);
+            b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HomePin>(b =>
+        {
+            b.ToTable("home_pins", Schema);
+            b.HasKey(x => x.ListingId);
+            b.HasOne<Listing>().WithOne().HasForeignKey<HomePin>(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+}

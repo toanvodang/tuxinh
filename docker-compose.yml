@@ -1,0 +1,43 @@
+# Môi trường chạy trên máy dev: PostgreSQL + PostGIS, MinIO (thay Cloudflare R2, cùng API S3), Mailpit (xem email gửi đi).
+# Chạy:  docker compose up -d
+# API:   cd backend && dotnet run --project src/TuXinh.Api   (tự migrate + seed dữ liệu mẫu)
+# Web:   cd frontend && npm run dev
+name: tuxinh
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_DB: tuxinh
+      POSTGRES_USER: tuxinh
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tuxinh_dev}
+    ports:
+      - "127.0.0.1:5432:5432"   # chỉ mở trên máy mình, không ra mạng LAN
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tuxinh -d tuxinh"]
+      interval: 5s
+      retries: 10
+
+  storage:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-tuxinh}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-tuxinh_dev_secret}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - storage-data:/data
+
+  mail:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  db-data:
+  storage-data:

@@ -1,0 +1,117 @@
+import Link from "next/link";
+import { ImageIcon, ShieldIcon } from "@/components/Icons";
+import { ListingCard } from "@/components/ListingCard";
+import { api } from "@/lib/api";
+import { categoryPath, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
+
+// Trang chủ render từ server, làm mới nền mỗi 60 giây (mục 5.1: cache 30–60 giây).
+export const revalidate = 60;
+
+export default async function HomePage() {
+  const feed = await api.home();
+  const hot = feed?.hot ?? [];
+  const recent = feed?.recent ?? [];
+  const categories = feed?.categories ?? [];
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    url: SITE_URL,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: `${SITE_URL}/tim-kiem?q={search_term_string}`,
+      "query-input": "required name=search_term_string",
+    },
+  };
+
+  return (
+    <div className="container">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="hero-body">
+          <div>
+            <h1 id="hero-title">{SITE_TAGLINE}</h1>
+            <p className="hide-mobile">{SITE_DESCRIPTION}</p>
+            <p className="only-mobile">Đăng tin &amp; làm mới miễn phí</p>
+          </div>
+          <div className="hero-actions">
+            <Link href="/tim-kiem" className="btn btn-primary">
+              <span className="hide-mobile">Khám phá ngay →</span>
+              <span className="only-mobile">Khám phá →</span>
+            </Link>
+            <Link href="/dang-tin" className="btn btn-outline hide-mobile">
+              Đăng tin miễn phí
+            </Link>
+          </div>
+        </div>
+        {/* Banner do admin quản lý (mốc 5). */}
+        <div className="hero-media hide-mobile hide-tablet" aria-hidden="true">
+          <ImageIcon size={48} strokeWidth={1.4} />
+          <span>Ảnh banner</span>
+        </div>
+      </section>
+
+      <nav className="chip-row hide-desktop" aria-label="Danh mục">
+        <Link href="/tim-kiem" className="chip is-active">
+          Tất cả
+        </Link>
+        {categories.map((c) => (
+          <Link key={c.slug} href={categoryPath([c.slug])} className="chip">
+            {c.name}
+          </Link>
+        ))}
+      </nav>
+
+      <section className="section" aria-labelledby="hot-title">
+        <div className="section-head">
+          <h2 id="hot-title">HOT hôm nay</h2>
+          <Link href="/tim-kiem" className="link-brand">
+            Xem thêm →
+          </Link>
+        </div>
+        {hot.length > 0 ? (
+          <div className="grid grid-wide">
+            {hot.map((card, i) => (
+              <ListingCard key={card.seq} card={card} eager={i < 2} />
+            ))}
+          </div>
+        ) : (
+          <p className="empty">Chưa có tin nổi bật hôm nay.</p>
+        )}
+      </section>
+
+      <section className="section" aria-labelledby="recent-title">
+        <div className="section-head">
+          <h2 id="recent-title">Vừa làm mới</h2>
+          <Link href="/tim-kiem" className="link-brand">
+            Xem thêm →
+          </Link>
+        </div>
+        {recent.length > 0 ? (
+          <div className="grid grid-wide">
+            {recent.map((card) => (
+              <ListingCard key={card.seq} card={card} />
+            ))}
+          </div>
+        ) : (
+          <p className="empty">Chưa có tin nào. Hãy là người đầu tiên đăng tin!</p>
+        )}
+        <div className="center">
+          <Link href="/tim-kiem" className="btn btn-outline">
+            Xem thêm tin
+          </Link>
+        </div>
+      </section>
+
+      <aside className="notice" aria-label="Lưu ý an toàn">
+        <ShieldIcon />
+        <p style={{ margin: 0 }}>
+          <strong>Mua bán an toàn.</strong> {SITE_NAME} không tham gia giao dịch giữa người mua và người bán. Kiểm tra hàng
+          trước khi trả tiền, không chuyển cọc cho người lạ, ưu tiên gặp nơi công cộng hoặc nhận hàng COD.
+        </p>
+      </aside>
+    </div>
+  );
+}

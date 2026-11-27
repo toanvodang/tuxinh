@@ -1,0 +1,32 @@
+# --- Bí mật: KHÔNG BAO GIỜ commit ---
+.env
+.env.*
+!.env.example
+**/appsettings.*.local.json
+*.pfx
+*.pem
+*.key
+
+# --- .NET ---
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+**/logs/
+
+# --- Node / Next.js ---
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+
+# --- Editor / OS ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

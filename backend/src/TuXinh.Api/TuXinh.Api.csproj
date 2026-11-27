@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>tuxinh-api-dev</UserSecretsId>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TuXinh.SharedKernel\TuXinh.SharedKernel.csproj" />
+    <ProjectReference Include="..\TuXinh.Persistence\TuXinh.Persistence.csproj" />
+    <ProjectReference Include="..\Modules\TuXinh.Modules.Catalog\TuXinh.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\Modules\TuXinh.Modules.Users\TuXinh.Modules.Users.csproj" />
+    <ProjectReference Include="..\Modules\TuXinh.Modules.Listings\TuXinh.Modules.Listings.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="Sentry.AspNetCore" />
+    <PackageReference Include="Sentry.Serilog" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>
+
+

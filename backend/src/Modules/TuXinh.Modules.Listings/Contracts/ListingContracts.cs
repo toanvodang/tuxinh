@@ -1,0 +1,127 @@
+using TuXinh.Modules.Catalog.Contracts;
+using TuXinh.SharedKernel.Paging;
+
+namespace TuXinh.Modules.Listings.Contracts;
+
+/// <summary>Thẻ tin trên lưới: ảnh, tiêu đề, giá, size, tình trạng, khu vực, "Làm mới … trước" (mục 5.2).</summary>
+/// <param name="DistanceKm">Làm tròn ("~2 km", mục 3.4); chỉ có khi người dùng gửi vị trí.</param>
+public sealed record ListingCard(
+    long Seq,
+    string Slug,
+    string Title,
+    decimal Price,
+    bool IsNegotiable,
+    string? Size,
+    string? Condition,
+    string? ConditionCode,
+    string ProvinceName,
+    string? WardName,
+    double? DistanceKm,
+    DateTimeOffset BumpedAt,
+    string? CoverUrl,
+    string Status);
+
+public sealed record ImageUrls(string Small, string Medium, string Large, int Width, int Height);
+
+public sealed record ListingAttributeValue(string Code, string Name, string? Group, string? Unit, IReadOnlyList<string> Values);
+
+public sealed record SellerBlock(
+    string DisplayName,
+    string Username,
+    string? AvatarUrl,
+    bool PhoneVerified,
+    bool IsFoundingSeller,
+    DateTimeOffset JoinedAt,
+    int ActiveListings,
+    int SoldListings);
+
+/// <param name="BuyerWarningLevel">"strong" khi người bán mới dưới 7 ngày hoặc chưa xác thực SĐT (mục 5.4), ngược lại "normal".</param>
+public sealed record ListingDetail(
+    long Seq,
+    string Slug,
+    string Title,
+    string Description,
+    decimal Price,
+    bool IsNegotiable,
+    string Status,
+    IReadOnlyList<CategoryDto> Breadcrumb,
+    IReadOnlyList<ListingAttributeValue> Attributes,
+    string ProvinceName,
+    string? WardName,
+    IReadOnlyList<ImageUrls> Images,
+    string? YoutubeId,
+    DateTimeOffset? PublishedAt,
+    DateTimeOffset BumpedAt,
+    int FavoriteCount,
+    SellerBlock Seller,
+    string BuyerWarningLevel,
+    IReadOnlyList<ListingCard> Similar);
+
+public sealed record HomeFeed(
+    IReadOnlyList<ListingCard> Hot,
+    IReadOnlyList<ListingCard> Recent,
+    IReadOnlyList<CategoryTreeNode> Categories);
+
+public static class ListingSorts
+{
+    public const string Newest = "newest";
+    public const string PriceAsc = "price_asc";
+    public const string PriceDesc = "price_desc";
+    public const string Nearest = "nearest";
+
+    public static readonly string[] All = [Newest, PriceAsc, PriceDesc, Nearest];
+}
+
+/// <summary>Truy vấn danh sách, đã kiểm tra hợp lệ (ListingQueryParser) trước khi tới đây.</summary>
+public sealed record ListingSearchQuery
+{
+    public string? Text { get; init; }
+    public IReadOnlyList<Guid>? CategoryIds { get; init; }
+    public string? ProvinceCode { get; init; }
+    public string? WardCode { get; init; }
+    public decimal? PriceMin { get; init; }
+    public decimal? PriceMax { get; init; }
+
+    /// <summary>Thuộc tính chọn: size=[M,L] → khớp một trong các giá trị.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Selects { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>Thuộc tính số theo khoảng: waist_cm 64–70.</summary>
+    public IReadOnlyDictionary<string, NumberRange> Ranges { get; init; } = new Dictionary<string, NumberRange>();
+
+    public double? Latitude { get; init; }
+    public double? Longitude { get; init; }
+    public double? RadiusKm { get; init; }
+    public bool WithPhotosOnly { get; init; }
+    public Guid? ExcludeListingId { get; init; }
+    public string Sort { get; init; } = ListingSorts.Newest;
+    public string? Cursor { get; init; }
+    public int Limit { get; init; } = 24;
+
+    public bool HasLocation => Latitude is not null && Longitude is not null;
+}
+
+public sealed record NumberRange(decimal? Min, decimal? Max);
+
+/// <summary>
+/// Tìm kiếm tin. Giai đoạn 1 chạy trên PostgreSQL; API chỉ gọi interface này,
+/// nên chuyển sang Meilisearch sau này không sửa nơi gọi (mục 10).
+/// </summary>
+public interface IListingSearch
+{
+    Task<CursorPage<ListingCard>> SearchAsync(ListingSearchQuery query, CancellationToken ct);
+}
+
+/// <summary>
+/// Chỗ cắm sẵn cho tin VIP / ghim trả phí (module Promotion, giai đoạn sau): trả về tin chèn lên đầu trang 1.
+/// Giai đoạn 1 dùng bản rỗng.
+/// </summary>
+public interface IPromotedListingsProvider
+{
+    Task<IReadOnlyList<long>> GetPromotedAsync(ListingSearchQuery query, int maxSlots, CancellationToken ct);
+}
+
+internal sealed class NoPromotedListings : IPromotedListingsProvider
+{
+    public Task<IReadOnlyList<long>> GetPromotedAsync(ListingSearchQuery query, int maxSlots, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<long>>([]);
+}
