@@ -29,6 +29,8 @@ export async function ListingBrowser({
   const filtered = hasFilters(params);
 
   const filterProps = { action: basePath, params, attributes, provinces: provinces ?? [] };
+  // Form dựng lại khi bộ lọc trên URL đổi (vd bấm "Đặt lại"); nếu không, ô đã tick giữ trạng thái cũ.
+  const filterKey = query.toString();
 
   return (
     <div className="container">
@@ -59,7 +61,7 @@ export async function ListingBrowser({
 
       <div className="list-layout" style={{ marginTop: category ? 8 : 24 }}>
         <aside className="filter-aside only-desktop">
-          <FilterForm {...filterProps} idPrefix="aside" />
+          <FilterForm key={filterKey} {...filterProps} idPrefix="aside" autoSubmit />
         </aside>
 
         <section aria-labelledby="list-title">
@@ -83,7 +85,7 @@ export async function ListingBrowser({
                       <CloseIcon size={18} /> Bấm ngoài để đóng
                     </span>
                   </div>
-                  <FilterForm {...filterProps} idPrefix="sheet" />
+                  <FilterForm key={filterKey} {...filterProps} idPrefix="sheet" />
                 </div>
               </details>
             </div>

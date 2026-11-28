@@ -1,0 +1,145 @@
+"use client";
+
+import { useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { normalizeVi } from "@/lib/text";
+import type { Province } from "@/lib/types";
+import { CloseIcon } from "./Icons";
+
+const subscribeNoop = () => () => {};
+
+/**
+ * Chọn tỉnh/thành bằng cách gõ: "ha noi", "hcm", "da nang" đều ra (không dấu, viết tắt TP.HCM).
+ * Combobox theo chuẩn ARIA (phím ↑ ↓ Enter Esc). Trước khi JS chạy: hiện <select> thường để vẫn lọc được.
+ */
+export function ProvinceCombobox({ provinces, defaultValue, id }: { provinces: Province[]; defaultValue?: string; id: string }) {
+  const isClient = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const listId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const initial = provinces.find((p) => p.code === defaultValue) ?? null;
+  const [selected, setSelected] = useState<Province | null>(initial);
+  const [query, setQuery] = useState(initial?.name ?? "");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+
+  const options = useMemo(() => {
+    const q = normalizeVi(query);
+    const all: (Province | null)[] = [null, ...provinces]; // null = "Toàn quốc"
+    if (!q || (selected && query === selected.name)) return all;
+    return provinces.filter((p) => {
+      const haystack = normalizeVi(`${p.name} ${p.shortName}`);
+      const compact = haystack.replace(/[^a-z0-9]/g, "");
+      return haystack.includes(q) || compact.includes(q.replace(/[^a-z0-9]/g, ""));
+    });
+  }, [provinces, query, selected]);
+
+  if (!isClient) {
+    return (
+      <div className="select-wrap">
+        <select id={id} name="province" className="field" defaultValue={defaultValue ?? ""}>
+          <option value="">Toàn quốc</option>
+          {provinces.map((p) => (
+            <option key={p.code} value={p.code}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+
+  const choose = (p: Province | null) => {
+    setSelected(p);
+    setQuery(p?.name ?? "");
+    setOpen(false);
+    // Ô ẩn đổi giá trị không phát sự kiện "change": tự gửi form nếu đang ở chế độ lọc ngay.
+    const form = input.current?.form;
+    if (form?.dataset.autosubmit === "true") {
+      setTimeout(() => form.requestSubmit(), 0);
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      setActive((i) => Math.min(i + 1, options.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => Math.max(i - 1, 0));
+    } else if (e.key === "Enter") {
+      if (open && options[active] !== undefined) {
+        e.preventDefault();
+        choose(options[active]);
+      }
+    } else if (e.key === "Escape") {
+      setOpen(false);
+      setQuery(selected?.name ?? "");
+    }
+  };
+
+  return (
+    <div className="combobox">
+      <input type="hidden" name="province" value={selected?.code ?? ""} />
+      <input
+        ref={input}
+        id={id}
+        className="field combobox-input"
+        type="text"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && options[active] !== undefined ? `${listId}-${active}` : undefined}
+        autoComplete="off"
+        placeholder="Toàn quốc — gõ để tìm tỉnh"
+        value={query}
+        onFocus={(e) => {
+          e.currentTarget.select();
+          setOpen(true);
+        }}
+        onChange={(e) => {
+          e.stopPropagation(); // không kích hoạt "lọc ngay" khi đang gõ tên tỉnh
+          setQuery(e.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onBlur={() => {
+          // Trễ một nhịp để kịp nhận cú bấm vào lựa chọn.
+          setTimeout(() => {
+            setOpen(false);
+            setQuery((q) => (selected && q === selected.name ? q : (selected?.name ?? "")));
+          }, 150);
+        }}
+        onKeyDown={onKeyDown}
+      />
+      {selected && (
+        <button type="button" className="combobox-clear" aria-label="Bỏ chọn tỉnh" onClick={() => choose(null)}>
+          <CloseIcon size={16} />
+        </button>
+      )}
+      {open && (
+        <ul id={listId} role="listbox" className="combobox-list">
+          {options.length === 0 && <li className="combobox-empty">Không có tỉnh/thành phù hợp</li>}
+          {options.map((p, i) => (
+            <li
+              key={p?.code ?? "all"}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={(p?.code ?? "") === (selected?.code ?? "")}
+              className={i === active ? "is-active" : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => choose(p)}
+            >
+              {p?.name ?? "Toàn quốc"}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
