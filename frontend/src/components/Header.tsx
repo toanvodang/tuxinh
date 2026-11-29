@@ -70,14 +70,15 @@ export async function Header() {
             <Link href="/dang-nhap" className="header-login only-desktop">
               <UserIcon size={20} /> Đăng nhập
             </Link>
-            <Link href="/dang-tin" className="btn btn-primary only-desktop">
+            {/* Tablet/laptop nhỏ không có thanh dưới đáy → nút quan trọng nhất phải nằm trên header (mobile: nút + ở BottomNav). */}
+            <Link href="/dang-tin" className="btn btn-primary hide-mobile">
               Đăng tin <PlusIcon size={18} />
             </Link>
           </div>
         </div>
 
         <div className="mobile-search only-mobile">
-          <SearchForm placeholder="Tìm váy, áo, size…" />
+          <SearchForm placeholder="Tìm váy, áo, size…" id="q-mobile" />
         </div>
 
         <nav className="header-cats only-desktop" aria-label="Danh mục">

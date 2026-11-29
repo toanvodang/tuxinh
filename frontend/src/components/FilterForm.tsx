@@ -91,6 +91,41 @@ export function FilterForm({
           </fieldset>
         )}
 
+        {/* Đồ pass: giá là tiêu chí lọc quan trọng nhất → để ngay dưới khu vực, không phải cuộn mới thấy. */}
+        <fieldset>
+          <legend>Khoảng giá (đ)</legend>
+          <div className="range">
+            <input
+              className="field"
+              name="priceMin"
+              inputMode="numeric"
+              pattern="\d*"
+              placeholder="Từ"
+              aria-label="Giá từ"
+              defaultValue={first(params, "priceMin")}
+            />
+            <input
+              className="field"
+              name="priceMax"
+              inputMode="numeric"
+              pattern="\d*"
+              placeholder="Đến"
+              aria-label="Giá đến"
+              defaultValue={first(params, "priceMax")}
+            />
+          </div>
+          <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+            <input
+              type="checkbox"
+              name="photos"
+              value="1"
+              defaultChecked={first(params, "photos") === "1"}
+              style={{ width: 20, height: 20 }}
+            />
+            Chỉ tin có ảnh thật
+          </label>
+        </fieldset>
+
         <fieldset>
           <legend>Size</legend>
           <div className="option-grid">
@@ -151,40 +186,6 @@ export function FilterForm({
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend>Khoảng giá (đ)</legend>
-          <div className="range">
-            <input
-              className="field"
-              name="priceMin"
-              inputMode="numeric"
-              pattern="\d*"
-              placeholder="Từ"
-              aria-label="Giá từ"
-              defaultValue={first(params, "priceMin")}
-            />
-            <input
-              className="field"
-              name="priceMax"
-              inputMode="numeric"
-              pattern="\d*"
-              placeholder="Đến"
-              aria-label="Giá đến"
-              defaultValue={first(params, "priceMax")}
-            />
-          </div>
-        </fieldset>
-
-        <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
-          <input
-            type="checkbox"
-            name="photos"
-            value="1"
-            defaultChecked={first(params, "photos") === "1"}
-            style={{ width: 20, height: 20 }}
-          />
-          Chỉ tin có ảnh thật
-        </label>
       </div>
 
       {/* Dính ở đáy bộ lọc: luôn thấy mà không phải cuộn. */}

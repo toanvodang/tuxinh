@@ -1148,16 +1148,33 @@ select.field {
   display: none;
 }
 
-.filter-sheet[open] .filter-sheet-panel {
+.filter-sheet[open] .filter-sheet-panel,
+.filter-sheet[open] .filter-sheet-backdrop {
   display: block;
 }
 
-.filter-sheet[open]::before {
-  content: "";
+/* Nền mờ là phần tử thật (không phải ::before) để bấm vào là đóng được. */
+.filter-sheet-backdrop {
+  display: none;
   position: fixed;
   inset: 0;
   z-index: 55;
   background: rgb(0 0 0 / 45%);
+}
+
+.filter-sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 12px 0 20px;
+}
+
+.filter-sheet-head strong {
+  font-size: 20px;
+}
+
+html.sheet-open {
+  overflow: hidden;
 }
 
 .filter-sheet-panel {
@@ -1188,8 +1205,10 @@ select.field {
 /* =========================================================================
    Trang chi tiết tin
    ========================================================================= */
+/* minmax(0, 1fr): cột không được nở theo nội dung (tin không ảnh từng làm trang rộng 397px trên màn 390px). */
 .detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
 
@@ -1208,11 +1227,13 @@ select.field {
 
 .gallery {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
 @media (min-width: 1024px) {
-  .gallery {
+  /* Chỉ chia cột thumbnail khi có ≥ 2 ảnh; không thì ảnh chính bị dồn vào cột 96px. */
+  .gallery.has-thumbs {
     grid-template-columns: 96px minmax(0, 1fr);
   }
 
@@ -1317,6 +1338,54 @@ select.field {
   right: 12px;
   color: #fff;
   background: rgb(255 255 255 / 12%);
+}
+
+/* Nút ‹ › đổi ảnh: ở gallery (desktop/tablet — mobile đã vuốt được) và trong lightbox. */
+.gallery-nav,
+.lightbox .lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.gallery-nav {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.gallery-nav.prev,
+.lightbox .lightbox-nav.prev {
+  left: 12px;
+}
+
+.gallery-nav.next,
+.lightbox .lightbox-nav.next {
+  right: 12px;
+  left: auto;
+}
+
+.lightbox .lightbox-nav {
+  top: 50%;
+  color: #fff;
+  background: rgb(255 255 255 / 14%);
+}
+
+.lightbox .lightbox-counter {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  color: #fff;
+  font-weight: 700;
 }
 
 @media (max-width: 767px) {

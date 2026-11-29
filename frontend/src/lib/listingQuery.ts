@@ -7,6 +7,41 @@ function values(v: string | string[] | undefined): string[] {
   return (Array.isArray(v) ? v : [v]).flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean);
 }
 
+const num = (v: string | undefined) => (v != null && v !== "" && !Number.isNaN(Number(v)) ? Number(v) : null);
+
+/** Cặp ô Từ/Đến bị nhập ngược (vd giá từ 1.000.000 đến 200.000) → đổi chỗ, khỏi ra "Chưa có tin phù hợp" vô lý. */
+function rangePairs(keys: Iterable<string>): [string, string][] {
+  const pairs: [string, string][] = [];
+  for (const k of keys) {
+    if (k === "priceMin") pairs.push(["priceMin", "priceMax"]);
+    const m = /^(r\.[a-z0-9_]+)\.min$/.exec(k);
+    if (m) pairs.push([k, `${m[1]}.max`]);
+  }
+  return pairs;
+}
+
+/**
+ * Tham số bộ lọc gọn để đưa lên URL: bỏ ô trống, bỏ sắp xếp mặc định, đảo cặp Từ/Đến nếu ngược.
+ * Link chia sẻ qua Zalo/Facebook ngắn, không dính "&priceMin=&priceMax=".
+ */
+export function cleanFilterParams(entries: Iterable<[string, string]>): URLSearchParams {
+  const out = new URLSearchParams();
+  for (const [k, raw] of entries) {
+    const v = raw.trim();
+    if (!v || (k === "sort" && v === "newest")) continue;
+    out.append(k, v);
+  }
+  for (const [lo, hi] of rangePairs([...out.keys()])) {
+    const a = num(out.get(lo) ?? undefined);
+    const b = num(out.get(hi) ?? undefined);
+    if (a != null && b != null && a > b) {
+      out.set(lo, String(b));
+      out.set(hi, String(a));
+    }
+  }
+  return out;
+}
+
 /**
  * Chuyển tham số trên URL của web sang query của API.
  * Web dùng r.waist_cm.min / r.waist_cm.max (2 ô nhập của form GET), API nhận r.waist_cm=64-70.
@@ -35,7 +70,18 @@ export function toApiQuery(params: SearchParams, categorySlug?: string, limit = 
       }
     }
   }
-  for (const [code, r] of ranges) q.set(`r.${code}`, `${r.min ?? ""}-${r.max ?? ""}`);
+  for (const [code, r] of ranges) {
+    const [lo, hi] = num(r.min) != null && num(r.max) != null && Number(r.min) > Number(r.max) ? [r.max, r.min] : [r.min, r.max];
+    q.set(`r.${code}`, `${lo ?? ""}-${hi ?? ""}`);
+  }
+
+  // Giá nhập ngược (form gửi khi chưa có JS, hoặc link gõ tay) → đổi chỗ như phía client.
+  const pMin = num(q.get("priceMin") ?? undefined);
+  const pMax = num(q.get("priceMax") ?? undefined);
+  if (pMin != null && pMax != null && pMin > pMax) {
+    q.set("priceMin", String(pMax));
+    q.set("priceMax", String(pMin));
+  }
 
   q.set("limit", String(limit));
   return q;
@@ -44,6 +90,16 @@ export function toApiQuery(params: SearchParams, categorySlug?: string, limit = 
 /** Có bộ lọc nào ngoài danh mục không — trang lọc phụ đặt noindex (mục 3.2). */
 export function hasFilters(params: SearchParams): boolean {
   return Object.entries(params).some(([k, v]) => k !== "utm_source" && !k.startsWith("utm_") && values(v).length > 0);
+}
+
+/**
+ * Có bộ lọc thật sự (để hiện "Đang áp dụng bộ lọc") — khác hasFilters: không tính từ khoá tìm kiếm
+ * và sắp xếp mặc định, nếu không trang tìm "dam den" cũng báo đang lọc.
+ */
+export function hasActiveFilters(params: SearchParams): boolean {
+  return Object.entries(params).some(
+    ([k, v]) => k !== "q" && !k.startsWith("utm_") && !(k === "sort" && first(params, "sort") === "newest") && values(v).length > 0,
+  );
 }
 
 export function selected(params: SearchParams, key: string): string[] {

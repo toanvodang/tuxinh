@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { api } from "@/lib/api";
-import { hasFilters, toApiQuery, type SearchParams } from "@/lib/listingQuery";
+import { hasActiveFilters, toApiQuery, type SearchParams } from "@/lib/listingQuery";
 import { categoryPath } from "@/lib/site";
 import type { CategoryDetail } from "@/lib/types";
 import { FilterForm } from "./FilterForm";
-import { CloseIcon, FilterIcon } from "./Icons";
+import { FilterSheet } from "./FilterSheet";
 import { ListingCard } from "./ListingCard";
 import { LoadMore } from "./LoadMore";
 import { NearMeButton } from "./NearMeButton";
@@ -26,7 +26,7 @@ export async function ListingBrowser({
   const [page, provinces] = await Promise.all([api.search(query), api.provinces()]);
   const items = page?.items ?? [];
   const attributes = category?.attributes ?? [];
-  const filtered = hasFilters(params);
+  const filtered = hasActiveFilters(params);
 
   const filterProps = { action: basePath, params, attributes, provinces: provinces ?? [] };
   // Form dựng lại khi bộ lọc trên URL đổi (vd bấm "Đặt lại"); nếu không, ô đã tick giữ trạng thái cũ.
@@ -74,20 +74,10 @@ export async function ListingBrowser({
               <Suspense>
                 <NearMeButton />
               </Suspense>
-              <details className="filter-sheet hide-desktop">
-                <summary className="btn btn-outline">
-                  <FilterIcon size={18} /> Bộ lọc
-                </summary>
-                <div className="filter-sheet-panel" role="dialog" aria-label="Bộ lọc">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 20px 0" }}>
-                    <strong style={{ fontSize: 20 }}>Bộ lọc</strong>
-                    <span className="muted" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <CloseIcon size={18} /> Bấm ngoài để đóng
-                    </span>
-                  </div>
-                  <FilterForm key={filterKey} {...filterProps} idPrefix="sheet" />
-                </div>
-              </details>
+              {/* key: bộ lọc trên URL đổi → dựng lại bảng ở trạng thái đóng (lưới an toàn khi chạy không JS / JS lỗi). */}
+              <FilterSheet key={filterKey}>
+                <FilterForm {...filterProps} idPrefix="sheet" />
+              </FilterSheet>
             </div>
           </div>
 
@@ -102,7 +92,8 @@ export async function ListingBrowser({
                   <ListingCard key={card.seq} card={card} eager={i < 2} />
                 ))}
               </div>
-              <LoadMore query={query.toString()} initialCursor={page.nextCursor} />
+              {/* key: đổi bộ lọc thì bỏ các tin đã "Xem thêm" của bộ lọc cũ. */}
+              <LoadMore key={filterKey} query={filterKey} initialCursor={page.nextCursor} />
             </>
           )}
         </section>
