@@ -79,6 +79,8 @@ CI báo lỗi nếu đổi model mà quên tạo migration.
 - IP thật chỉ lấy từ proxy đã khai báo (`ReverseProxy:KnownProxies`) — tránh giả `X-Forwarded-For` để lách rate limit.
 - Truy vấn SQL viết tay đều dùng tham số; mô tả tin là chữ thuần (React tự escape); JSON-LD escape `<`.
 - Lỗi trả ProblemDetails, không lộ stack trace; log không ghi body, mật khẩu, token, số điện thoại.
+- SĐT người bán không nằm trong dữ liệu/HTML trang chi tiết (được cache công khai): bấm Gọi/Zalo mới lấy qua `POST /api/v1/listings/{seq}/contact` — không cache, giới hạn 10 lần/phút/IP, ghi log, đếm lượt liên hệ cho "HOT hôm nay".
+  Giai đoạn 1 khách chưa đăng nhập vẫn xem được; giai đoạn 2 bắt đăng nhập bằng cấu hình `contact.require_login = true` (bảng `platform.settings`), không phải sửa code.
 - Không lưu vị trí thật người bán: tin dùng tâm phường/xã, khoảng cách làm tròn.
 - Bí mật chỉ đặt trong biến môi trường (`.env`, không commit). Mẫu: `.env.example`.
 - CI quét lỗ hổng gói NuGet và npm.

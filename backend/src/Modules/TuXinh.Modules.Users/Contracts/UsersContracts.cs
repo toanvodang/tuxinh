@@ -19,4 +19,13 @@ public interface ISellerDirectory
     Task<IReadOnlyDictionary<Guid, SellerSummary>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
     Task<SellerSummary?> GetByUsernameAsync(string username, CancellationToken ct);
+
+    /// <summary>
+    /// SĐT/Zalo để liên hệ. Chỉ gọi từ endpoint "xem số" (có giới hạn tần suất + ghi log), không đưa vào dữ liệu trang công khai.
+    /// Null nếu người bán không còn hoạt động.
+    /// </summary>
+    Task<SellerContact?> GetContactAsync(Guid sellerId, CancellationToken ct);
 }
+
+/// <summary>Phone null: người bán chọn ẩn số (ShowPhone = false) hoặc chưa khai báo.</summary>
+public sealed record SellerContact(string? Phone, string? ZaloUrl);

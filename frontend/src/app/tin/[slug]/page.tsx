@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Gallery } from "@/components/Gallery";
-import { ChatIcon, ChevronLeftIcon, FlagIcon, HeartIcon, PhoneIcon, ShieldIcon, WarningIcon } from "@/components/Icons";
+import { ContactActions } from "@/components/ContactActions";
+import { ChevronLeftIcon, FlagIcon, HeartIcon, ShieldIcon, WarningIcon } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
 import { ShareButton } from "@/components/ShareButton";
 import { ViewTracker } from "@/components/ViewTracker";
@@ -190,18 +191,9 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
             </div>
 
             {!sold && !expired && (
-              <>
-                {/* Giai đoạn 1 chưa có chat trong web → không hiện "Nhắn tin". Có cần đăng nhập để xem SĐT hay không: chờ chốt với khách. */}
-                <div className="contact-row hide-mobile">
-                  <Link href={loginHref} className="btn btn-primary btn-rect" rel="nofollow">
-                    <PhoneIcon size={20} /> Gọi
-                  </Link>
-                  <Link href={loginHref} className="btn btn-outline btn-rect" rel="nofollow">
-                    <ChatIcon size={20} /> Zalo
-                  </Link>
-                </div>
-                <p className="contact-hint">Đăng nhập để xem số điện thoại người bán.</p>
-              </>
+              // Giai đoạn 1 chưa có chat trong web → không hiện "Nhắn tin".
+              // Xem SĐT: giai đoạn 1 không cần đăng nhập, giai đoạn 2 bắt buộc — bật bằng cấu hình contact.require_login ở API.
+              <ContactActions seq={listing.seq} loginHref={loginHref} variant="row" />
             )}
 
             <div className="action-links">
@@ -291,16 +283,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
         )}
       </div>
 
-      {!sold && !expired && (
-        <div className="contact-bar only-mobile">
-          <Link href={loginHref} className="btn btn-outline" rel="nofollow">
-            <ChatIcon size={20} /> Zalo
-          </Link>
-          <Link href={loginHref} className="btn btn-primary" rel="nofollow">
-            <PhoneIcon size={20} /> Gọi
-          </Link>
-        </div>
-      )}
+      {!sold && !expired && <ContactActions seq={listing.seq} loginHref={loginHref} variant="bar" />}
     </div>
   );
 }

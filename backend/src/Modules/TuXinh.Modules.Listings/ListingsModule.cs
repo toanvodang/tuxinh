@@ -5,12 +5,14 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using TuXinh.Modules.Listings.Application;
 using TuXinh.Modules.Listings.Contracts;
 using TuXinh.Modules.Listings.Domain;
 using TuXinh.Modules.Listings.Infrastructure;
 using TuXinh.Persistence;
 using TuXinh.Persistence.Jobs;
+using TuXinh.Persistence.Settings;
 using TuXinh.SharedKernel.Http;
 using TuXinh.SharedKernel.Modules;
 
@@ -69,6 +71,38 @@ public sealed class ListingsModule : IModule
             })
             .WithName("RecordListingView")
             .RequireRateLimiting(RateLimitPolicies.Events);
+
+        // SĐT người bán KHÔNG nằm trong GET /listings/{seq} (dữ liệu đó được cache công khai + ISR) mà lấy riêng ở đây:
+        // không cache, giới hạn tần suất chặt, ghi log — chống bot cào số. POST để proxy/CDN không bao giờ cache.
+        listings.MapPost("/{seq:long}/contact", async Task<IResult> (
+                long seq, HttpContext http, ListingQueries queries, IAppSettings settings, ILogger<ListingsModule> logger, CancellationToken ct) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+
+                // Giai đoạn 2 bắt buộc đăng nhập: admin bật contact.require_login = true (mục 5.3). Khi chưa có đăng nhập (trước mốc 3)
+                // mà lỡ bật, mọi người đều nhận 401 → trang chi tiết chuyển sang trang đăng nhập.
+                var userId = http.User.Identity?.IsAuthenticated == true ? http.User.FindFirst("sub")?.Value : null;
+                if (await settings.GetAsync(SettingKeys.ContactRequireLogin, false, ct) && userId is null)
+                {
+                    return TypedResults.Problem(
+                        title: "Vui lòng đăng nhập để xem số điện thoại người bán.",
+                        statusCode: StatusCodes.Status401Unauthorized,
+                        extensions: new Dictionary<string, object?> { ["code"] = "login_required" });
+                }
+
+                var ip = http.Connection.RemoteIpAddress?.ToString();
+                var visitor = userId is not null ? $"u:{userId}" : $"{ip}|{http.Request.Headers.UserAgent}";
+                if (await queries.RevealContactAsync(seq, visitor, ct) is not { } contact)
+                {
+                    return TypedResults.NotFound();
+                }
+
+                logger.LogInformation("Contact revealed for listing {Seq} by {UserId} from {Ip}", seq, userId ?? "anonymous", ip);
+                return TypedResults.Ok(contact);
+            })
+            .WithName("RevealListingContact")
+            .WithSummary("Lấy SĐT/Zalo người bán. Bắt đăng nhập hay không theo cấu hình contact.require_login.")
+            .RequireRateLimiting(RateLimitPolicies.Sensitive);
     }
 
     private sealed class ListingsJobs : IRecurringJobsRegistration

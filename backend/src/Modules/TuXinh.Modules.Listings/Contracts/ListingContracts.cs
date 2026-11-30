@@ -102,6 +102,9 @@ public sealed record ListingSearchQuery
 
 public sealed record NumberRange(decimal? Min, decimal? Max);
 
+/// <summary>Kết quả "xem số": Phone null = người bán ẩn số, chỉ liên hệ được qua Zalo (nếu có).</summary>
+public sealed record ContactInfo(string? Phone, string? ZaloUrl);
+
 /// <summary>
 /// Tìm kiếm tin. Giai đoạn 1 chạy trên PostgreSQL; API chỉ gọi interface này,
 /// nên chuyển sang Meilisearch sau này không sửa nơi gọi (mục 10).

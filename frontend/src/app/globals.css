@@ -1563,6 +1563,19 @@ html.sheet-open {
   border-radius: 16px;
 }
 
+.contact-bar-message {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.contact-row .btn,
+.contact-bar .btn {
+  white-space: nowrap;
+}
+
 /* Trang chi tiết trên mobile: chừa chỗ cho thanh Liên hệ dính đáy (thay cho thanh điều hướng). */
 @media (max-width: 767px) {
   main:has(.contact-bar) {

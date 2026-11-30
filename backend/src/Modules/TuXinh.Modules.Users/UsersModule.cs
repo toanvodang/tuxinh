@@ -64,6 +64,12 @@ internal sealed class SellerDirectory(AppDbContext db) : ISellerDirectory
     public Task<SellerSummary?> GetByUsernameAsync(string username, CancellationToken ct) =>
         Project(db.Set<User>().Where(u => u.Username == username)).FirstOrDefaultAsync(ct);
 
+    public Task<SellerContact?> GetContactAsync(Guid sellerId, CancellationToken ct) =>
+        db.Set<User>().AsNoTracking()
+            .Where(u => u.Id == sellerId && u.Status == UserStatus.Active)
+            .Select(u => new SellerContact(u.ShowPhone ? u.Phone : null, u.ZaloUrl))
+            .FirstOrDefaultAsync(ct);
+
     private static IQueryable<SellerSummary> Project(IQueryable<User> query) =>
         query.AsNoTracking()
             .Where(u => u.Status == UserStatus.Active)
@@ -77,8 +83,17 @@ internal sealed class UsersDemoSeeder(TimeProvider clock) : IDataSeeder
 
     public async Task SeedAsync(AppDbContext db, bool includeDemoData, CancellationToken ct)
     {
-        if (!includeDemoData || await db.Set<User>().AnyAsync(ct))
+        if (!includeDemoData)
         {
+            return;
+        }
+
+        if (await db.Set<User>().AnyAsync(ct))
+        {
+            // DB dev tạo trước khi có SĐT mẫu: điền bù để thử nút "Gọi" mà không phải xoá DB.
+            await db.Set<User>()
+                .Where(u => u.Phone == null && u.Email.EndsWith("@example.com"))
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.Phone, "0900000000"), ct);
             return;
         }
 
@@ -93,11 +108,15 @@ internal sealed class UsersDemoSeeder(TimeProvider clock) : IDataSeeder
             ("Ngọc Secondhand", "ngoc-secondhand", 120, true, false),
         ];
 
-        foreach (var s in sellers)
+        for (var i = 0; i < sellers.Length; i++)
         {
+            var s = sellers[i];
             db.Add(new User($"{s.Username}@example.com", s.Name, s.Username, now.AddDays(-s.DaysAgo))
             {
                 EmailVerifiedAt = now.AddDays(-s.DaysAgo),
+                // Số giả 0900 000 00x (không phải thuê bao thật). Người bán cuối chọn ẩn số để thử nhánh "ẩn SĐT".
+                Phone = $"090000000{i + 1}",
+                ShowPhone = i < sellers.Length - 1,
                 PhoneVerifiedAt = s.PhoneVerified ? now.AddDays(-s.DaysAgo + 1) : null,
                 IsFoundingSeller = s.Founding,
             });

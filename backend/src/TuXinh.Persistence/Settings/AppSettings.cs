@@ -75,6 +75,12 @@ public static class SettingKeys
     public const string ReportAutoHideThreshold = "reports.auto_hide_threshold";
     public const string HotWeights = "hot.weights";
     public const string HotMaxPerSeller = "hot.max_per_seller";
+
+    /// <summary>
+    /// Bắt buộc đăng nhập mới xem được SĐT/Zalo người bán. Giai đoạn 1: false (khách vãng lai xem được).
+    /// Giai đoạn 2: admin bật true — không cần sửa code, trang chi tiết không phải dựng lại (SĐT không nằm trong HTML).
+    /// </summary>
+    public const string ContactRequireLogin = "contact.require_login";
 }
 
 public sealed record DailyLimitSetting(int Basic, int PhoneVerified);
@@ -100,6 +106,7 @@ internal sealed class PlatformSeeder(TimeProvider clock) : IDataSeeder
             [SettingKeys.ReportAutoHideThreshold] = "3",
             [SettingKeys.HotWeights] = """{"view":1,"favorite":3,"contact":5}""",
             [SettingKeys.HotMaxPerSeller] = "2",
+            [SettingKeys.ContactRequireLogin] = "false",
         };
 
         var existing = await db.Set<AppSetting>().Select(s => s.Key).ToListAsync(ct);

@@ -150,6 +150,46 @@ internal sealed class ListingQueries(
     }
 
     /// <summary>
+    /// Trả SĐT/Zalo người bán của 1 tin đang hiển thị (null: tin không tồn tại / không còn "Đang hiển thị" / người bán bị khoá)
+    /// và đếm 1 lượt liên hệ cho "HOT hôm nay" — mỗi khách 1 lần / tin / 6 giờ, cùng cách chống đếm trùng với lượt xem.
+    /// Việc có bắt đăng nhập hay không do endpoint quyết định theo cấu hình contact.require_login.
+    /// </summary>
+    public async Task<ContactInfo?> RevealContactAsync(long seq, string visitorKey, CancellationToken ct)
+    {
+        var sellerId = await db.Set<Listing>().AsNoTracking()
+            .Where(l => l.Seq == seq && l.Status == ListingStatus.Active)
+            .Select(l => (Guid?)l.SellerId)
+            .FirstOrDefaultAsync(ct);
+        if (sellerId is null || await sellers.GetContactAsync(sellerId.Value, ct) is not { } contact)
+        {
+            return null;
+        }
+
+        var key = $"contact:{seq}:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(visitorKey)))[..16]}";
+        if (!memory.TryGetValue(key, out _))
+        {
+            memory.Set(key, true, TimeSpan.FromHours(6));
+            var hour = clock.GetUtcNow();
+            hour = new DateTimeOffset(hour.Year, hour.Month, hour.Day, hour.Hour, 0, 0, TimeSpan.Zero);
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                WITH target AS (
+                    UPDATE listings.listings SET contact_count = contact_count + 1
+                    WHERE seq = @seq AND status = 'Active'
+                    RETURNING id
+                )
+                INSERT INTO listings.listing_activity_hourly (listing_id, hour_start, views, favorites, contacts)
+                SELECT id, @hour, 0, 0, 1 FROM target
+                ON CONFLICT (listing_id, hour_start) DO UPDATE SET contacts = listing_activity_hourly.contacts + 1
+                """,
+                [new NpgsqlParameter("seq", seq), new NpgsqlParameter("hour", hour)],
+                ct);
+        }
+
+        return new ContactInfo(contact.Phone, contact.ZaloUrl);
+    }
+
+    /// <summary>
     /// Ghi lượt xem: mỗi khách chỉ tính 1 lần / tin / 6 giờ. Khoá khách là hash(IP + trình duyệt), chỉ nằm trong RAM, không lưu DB.
     /// Khi chạy nhiều server, đổi IMemoryCache sang Redis để chống đếm trùng giữa các máy.
     /// </summary>
