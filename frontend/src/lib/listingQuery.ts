@@ -24,8 +24,9 @@ function rangePairs(keys: Iterable<string>): [string, string][] {
  * Tham số bộ lọc gọn để đưa lên URL: bỏ ô trống, bỏ sắp xếp mặc định, đảo cặp Từ/Đến nếu ngược.
  * Link chia sẻ qua Zalo/Facebook ngắn, không dính "&priceMin=&priceMax=".
  */
-export function cleanFilterParams(entries: Iterable<[string, string]>): URLSearchParams {
+export function cleanFilterParams(entries: Iterable<[string, string]>): { params: URLSearchParams; swapped: boolean } {
   const out = new URLSearchParams();
+  let swapped = false;
   for (const [k, raw] of entries) {
     const v = raw.trim();
     if (!v || (k === "sort" && v === "newest")) continue;
@@ -37,9 +38,25 @@ export function cleanFilterParams(entries: Iterable<[string, string]>): URLSearc
     if (a != null && b != null && a > b) {
       out.set(lo, String(b));
       out.set(hi, String(a));
+      swapped = true;
     }
   }
-  return out;
+  return { params: out, swapped };
+}
+
+/** Khoá so sánh bộ lọc, không phụ thuộc thứ tự tham số (server và client tự dựng ra cùng một chuỗi). */
+export function filterStateKey(p: URLSearchParams): string {
+  return [...p.entries()]
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .sort()
+    .join("&");
+}
+
+/** Khoá bộ lọc của URL hiện tại, dựng ở server từ searchParams. */
+export function urlFilterKey(params: SearchParams): string {
+  const entries: [string, string][] = [];
+  for (const [k, v] of Object.entries(params)) for (const x of Array.isArray(v) ? v : v != null ? [v] : []) entries.push([k, x]);
+  return filterStateKey(cleanFilterParams(entries).params);
 }
 
 /**

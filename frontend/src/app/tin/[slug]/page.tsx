@@ -191,15 +191,13 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
 
             {!sold && !expired && (
               <>
+                {/* Giai đoạn 1 chưa có chat trong web → không hiện "Nhắn tin". Có cần đăng nhập để xem SĐT hay không: chờ chốt với khách. */}
                 <div className="contact-row hide-mobile">
                   <Link href={loginHref} className="btn btn-primary btn-rect" rel="nofollow">
-                    <ChatIcon size={20} /> Nhắn tin
+                    <PhoneIcon size={20} /> Gọi
                   </Link>
                   <Link href={loginHref} className="btn btn-outline btn-rect" rel="nofollow">
-                    Zalo
-                  </Link>
-                  <Link href={loginHref} className="btn btn-outline btn-rect" rel="nofollow">
-                    Gọi
+                    <ChatIcon size={20} /> Zalo
                   </Link>
                 </div>
                 <p className="contact-hint">Đăng nhập để xem số điện thoại người bán.</p>
@@ -236,12 +234,16 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
               </div>
               <div className="info">
                 <p className="name">{listing.seller.displayName}</p>
-                {listing.seller.phoneVerified && (
-                  <span className="verified">
-                    <ShieldIcon size={16} /> Đã xác thực SĐT
-                  </span>
+                {(listing.seller.phoneVerified || listing.seller.isFoundingSeller) && (
+                  <div className="seller-badges">
+                    {listing.seller.phoneVerified && (
+                      <span className="verified">
+                        <ShieldIcon size={16} /> Đã xác thực SĐT
+                      </span>
+                    )}
+                    {listing.seller.isFoundingSeller && <span className="verified">★ Shop sáng lập</span>}
+                  </div>
                 )}
-                {listing.seller.isFoundingSeller && <span className="verified" style={{ marginLeft: 8 }}>★ Shop sáng lập</span>}
                 <p className="sub">
                   Tham gia từ {formatMonthYear(listing.seller.joinedAt)} · {listing.seller.activeListings} tin đang đăng
                 </p>
@@ -280,7 +282,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
             <div className="section-head detail-info">
               <h2 id="similar-title">Tin tương tự</h2>
             </div>
-            <div className="grid grid-wide detail-info">
+            <div className="grid grid-wide grid-trim detail-info">
               {listing.similar.map((card) => (
                 <ListingCard key={card.seq} card={card} />
               ))}
@@ -292,13 +294,10 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
       {!sold && !expired && (
         <div className="contact-bar only-mobile">
           <Link href={loginHref} className="btn btn-outline" rel="nofollow">
-            <PhoneIcon size={20} /> Gọi
-          </Link>
-          <Link href={loginHref} className="btn btn-outline" rel="nofollow">
             <ChatIcon size={20} /> Zalo
           </Link>
           <Link href={loginHref} className="btn btn-primary" rel="nofollow">
-            Nhắn tin
+            <PhoneIcon size={20} /> Gọi
           </Link>
         </div>
       )}

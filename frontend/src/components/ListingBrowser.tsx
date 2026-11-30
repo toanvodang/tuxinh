@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { hasActiveFilters, toApiQuery, type SearchParams } from "@/lib/listingQuery";
 import { categoryPath } from "@/lib/site";
 import type { CategoryDetail } from "@/lib/types";
+import { EmptyResults } from "./EmptyResults";
 import { FilterForm } from "./FilterForm";
 import { FilterSheet } from "./FilterSheet";
 import { ListingCard } from "./ListingCard";
@@ -29,7 +30,7 @@ export async function ListingBrowser({
   const filtered = hasActiveFilters(params);
 
   const filterProps = { action: basePath, params, attributes, provinces: provinces ?? [] };
-  // Form dựng lại khi bộ lọc trên URL đổi (vd bấm "Đặt lại"); nếu không, ô đã tick giữ trạng thái cũ.
+  // Đổi khi bộ lọc trên URL đổi: dựng lại bảng lọc mobile (đóng lại), bỏ các tin đã "Xem thêm".
   const filterKey = query.toString();
 
   return (
@@ -61,7 +62,8 @@ export async function ListingBrowser({
 
       <div className="list-layout" style={{ marginTop: category ? 8 : 24 }}>
         <aside className="filter-aside only-desktop">
-          <FilterForm key={filterKey} {...filterProps} idPrefix="aside" autoSubmit />
+          {/* Không gắn key: form tự quyết khi nào dựng lại (xem FilterFormShell) để ô đang gõ không mất focus. */}
+          <FilterForm {...filterProps} idPrefix="aside" autoSubmit />
         </aside>
 
         <section aria-labelledby="list-title">
@@ -84,7 +86,14 @@ export async function ListingBrowser({
           {page == null ? (
             <p className="empty">Không tải được danh sách, vui lòng thử lại sau ít phút.</p>
           ) : items.length === 0 ? (
-            <p className="empty">Chưa có tin phù hợp. Thử bỏ bớt bộ lọc hoặc mở rộng khu vực.</p>
+            <EmptyResults
+              basePath={basePath}
+              params={params}
+              attributes={attributes}
+              provinces={provinces ?? []}
+              categories={(await api.categories()) ?? []}
+              currentCategorySlug={category?.breadcrumb[0]?.slug}
+            />
           ) : (
             <>
               <div className="grid">

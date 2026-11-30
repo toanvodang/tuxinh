@@ -320,6 +320,15 @@ main {
   font-weight: 600;
 }
 
+/* "Xem thêm →" ở đầu khối: vùng bấm cao 44px cho ngón tay, chữ vẫn thẳng hàng với tiêu đề. */
+.section-head .link-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  margin: -10px -4px;
+}
+
 .verified {
   display: inline-flex;
   align-items: center;
@@ -620,23 +629,6 @@ main {
   flex-wrap: wrap;
 }
 
-.hero-media {
-  display: grid;
-  place-items: center;
-  gap: 8px;
-  padding: 24px;
-  background: color-mix(in srgb, var(--brand) 12%, var(--brand-soft));
-  color: var(--brand);
-  text-align: center;
-  font-size: 14px;
-}
-
-@media (min-width: 1024px) {
-  .hero {
-    grid-template-columns: 2fr 1fr;
-  }
-}
-
 @media (max-width: 767px) {
   .hero {
     margin-top: 4px;
@@ -724,6 +716,45 @@ main {
   border-radius: var(--radius);
 }
 
+.empty-rich {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.empty-rich p {
+  margin: 0;
+}
+
+.empty-rich .empty-title {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.empty-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty-chips .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.empty-suggest {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+
 /* =========================================================================
    Lưới tin + thẻ tin. Ảnh tỉ lệ 3:4 (mục 9.2). Cột: 2 / 3 / 4–5.
    ========================================================================= */
@@ -754,6 +785,38 @@ main {
 @media (min-width: 1280px) and (max-width: 1439px) {
   .grid.grid-wide {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Khối tin có số lượng cố định (trang chủ, tin tương tự): ẩn hàng cuối nếu không đủ cột, tránh hàng lẻ 1–2 tin.
+   Phần tử thứ kN+1 (k ≥ 1) nằm trong N-1 phần tử cuối = mở đầu một hàng thiếu → ẩn nó và mọi tin sau nó.
+   Không dùng cho danh sách có "Xem thêm" (ở đó tin nào cũng phải hiện).
+   Mỗi khổ màn hình một khối riêng, không chồng nhau — không phải "bật lại" bằng display:revert.
+   Số cột khớp .grid.grid-wide: 2 / 3 / 4 (1280–1439) / 5. */
+@media (max-width: 767px) {
+  .grid-trim > :nth-child(2n + 3):nth-last-child(1) {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  .grid-trim > :nth-child(3n + 4):nth-last-child(-n + 2),
+  .grid-trim > :nth-child(3n + 4):nth-last-child(-n + 2) ~ * {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .grid-trim > :nth-child(4n + 5):nth-last-child(-n + 3),
+  .grid-trim > :nth-child(4n + 5):nth-last-child(-n + 3) ~ * {
+    display: none;
+  }
+}
+
+@media (min-width: 1440px) {
+  .grid-trim > :nth-child(5n + 6):nth-last-child(-n + 4),
+  .grid-trim > :nth-child(5n + 6):nth-last-child(-n + 4) ~ * {
+    display: none;
   }
 }
 
@@ -1103,6 +1166,13 @@ select.field {
 .combobox-list li[aria-selected="true"] {
   color: var(--brand);
   font-weight: 700;
+}
+
+.combobox-hint {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 14px;
 }
 
 .combobox-list .combobox-empty {
@@ -1460,7 +1530,7 @@ html.sheet-open {
 
 .contact-row {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin: 20px 0 8px;
 }
@@ -1481,7 +1551,7 @@ html.sheet-open {
   inset: auto 0 0 0;
   z-index: 45;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   background: var(--surface);
@@ -1505,6 +1575,12 @@ html.sheet-open {
 
   body:has(.contact-bar) .site-footer {
     margin-bottom: 0;
+  }
+
+  /* Header mobile dính đầu trang cao ~130px (logo + ô tìm kiếm) → ở trang chi tiết che mất giá.
+     Ảnh đã có nút quay lại nên bỏ ô tìm kiếm, header còn 64px. */
+  body:has(.detail-page) .mobile-search {
+    display: none;
   }
 }
 
@@ -1576,6 +1652,7 @@ html.sheet-open {
 
 .seller-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   padding: 20px;
@@ -1613,6 +1690,34 @@ html.sheet-open {
   margin: 2px 0 0;
   color: var(--text-muted);
   font-size: 15px;
+}
+
+.seller-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 2px;
+}
+
+.seller-badges .verified {
+  white-space: nowrap;
+}
+
+/* Mobile: nút "Xem tủ" xuống hàng riêng, rộng hết thẻ — tên + huy hiệu có đủ chỗ. */
+@media (max-width: 767px) {
+  .seller-card {
+    padding: 16px;
+    gap: 12px 14px;
+  }
+
+  .seller-card .avatar {
+    width: 52px;
+    height: 52px;
+  }
+
+  .seller-card > .btn {
+    flex-basis: 100%;
+  }
 }
 
 .spec-table {
@@ -1689,6 +1794,12 @@ html.sheet-open {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
+}
+
+.footer-theme {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 @media (max-width: 767px) {

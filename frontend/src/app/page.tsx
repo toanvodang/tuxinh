@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ImageIcon, ShieldIcon } from "@/components/Icons";
+import { ShieldIcon } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
 import { api } from "@/lib/api";
 import { categoryPath, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
@@ -46,11 +46,7 @@ export default async function HomePage() {
             </Link>
           </div>
         </div>
-        {/* Banner do admin quản lý (mốc 5). */}
-        <div className="hero-media hide-mobile hide-tablet" aria-hidden="true">
-          <ImageIcon size={48} strokeWidth={1.4} />
-          <span>Ảnh banner</span>
-        </div>
+        {/* Banner do admin quản lý: thêm ở mốc 5. Chưa có ảnh thì không để khung trống (trông như web chưa xong). */}
       </section>
 
       <nav className="chip-row hide-desktop" aria-label="Danh mục">
@@ -72,7 +68,7 @@ export default async function HomePage() {
           </Link>
         </div>
         {hot.length > 0 ? (
-          <div className="grid grid-wide">
+          <div className="grid grid-wide grid-trim">
             {hot.map((card, i) => (
               <ListingCard key={card.seq} card={card} eager={i < 2} />
             ))}
@@ -90,7 +86,7 @@ export default async function HomePage() {
           </Link>
         </div>
         {recent.length > 0 ? (
-          <div className="grid grid-wide">
+          <div className="grid grid-wide grid-trim">
             {recent.map((card) => (
               <ListingCard key={card.seq} card={card} />
             ))}

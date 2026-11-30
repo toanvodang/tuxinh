@@ -1,11 +1,14 @@
 "use client";
 
 import { useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { PROVINCE_ALIASES } from "@/lib/provinceAliases";
 import { normalizeVi } from "@/lib/text";
 import type { Province } from "@/lib/types";
 import { CloseIcon } from "./Icons";
 
 const subscribeNoop = () => () => {};
+/** Bỏ mọi ký tự không phải chữ/số: "tp.hcm" → "tphcm", "sai gon" → "saigon" (khớp cả "Saigon"). */
+const compact = (s: string) => s.replace(/[^a-z0-9]/g, "");
 
 /**
  * Chọn tỉnh/thành bằng cách gõ: "ha noi", "hcm", "da nang" đều ra (không dấu, viết tắt TP.HCM).
@@ -25,16 +28,39 @@ export function ProvinceCombobox({ provinces, defaultValue, id }: { provinces: P
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
-  const options = useMemo(() => {
+  // Mỗi tỉnh: tên chính, tên ngắn và tên gọi khác (tên tỉnh cũ trước sáp nhập, "Sài Gòn", "Đà Lạt"…), đã bỏ dấu sẵn.
+  const index = useMemo(
+    () =>
+      provinces.map((p) => ({
+        province: p,
+        names: [p.name, p.shortName, ...(PROVINCE_ALIASES[p.code] ?? [])].map((raw, i) => {
+          const norm = normalizeVi(raw);
+          return { raw, isAlias: i >= 2, norm, compact: compact(norm) };
+        }),
+      })),
+    [provinces],
+  );
+
+  // hints: tỉnh khớp qua tên gọi khác → hiện tên đó cạnh lựa chọn ("TP. Hồ Chí Minh · Bình Dương") để khỏi thắc mắc.
+  const { options, hints } = useMemo(() => {
     const q = normalizeVi(query);
-    const all: (Province | null)[] = [null, ...provinces]; // null = "Toàn quốc"
-    if (!q || (selected && query === selected.name)) return all;
-    return provinces.filter((p) => {
-      const haystack = normalizeVi(`${p.name} ${p.shortName}`);
-      const compact = haystack.replace(/[^a-z0-9]/g, "");
-      return haystack.includes(q) || compact.includes(q.replace(/[^a-z0-9]/g, ""));
-    });
-  }, [provinces, query, selected]);
+    const hints = new Map<string, string>();
+    if (!q || (selected && query === selected.name)) return { options: [null, ...provinces] as (Province | null)[], hints }; // null = "Toàn quốc"
+    const qc = compact(q);
+    const byName: Province[] = [];
+    const byAlias: Province[] = [];
+    for (const { province, names } of index) {
+      const hit = names.find((n) => n.norm.includes(q) || (qc && n.compact.includes(qc)));
+      if (!hit) continue;
+      if (hit.isAlias) {
+        hints.set(province.code, hit.raw);
+        byAlias.push(province);
+      } else {
+        byName.push(province);
+      }
+    }
+    return { options: [...byName, ...byAlias] as (Province | null)[], hints };
+  }, [index, provinces, query, selected]);
 
   if (!isClient) {
     return (
@@ -95,7 +121,8 @@ export function ProvinceCombobox({ provinces, defaultValue, id }: { provinces: P
         aria-autocomplete="list"
         aria-activedescendant={open && options[active] !== undefined ? `${listId}-${active}` : undefined}
         autoComplete="off"
-        placeholder="Toàn quốc — gõ để tìm tỉnh"
+        placeholder="Toàn quốc"
+        title="Gõ tên tỉnh/thành, kể cả tên cũ (vd: Bình Dương, Sài Gòn)"
         value={query}
         onFocus={(e) => {
           e.currentTarget.select();
@@ -136,6 +163,7 @@ export function ProvinceCombobox({ provinces, defaultValue, id }: { provinces: P
               onClick={() => choose(p)}
             >
               {p?.name ?? "Toàn quốc"}
+              {p && hints.has(p.code) && <span className="combobox-hint">· {hints.get(p.code)}</span>}
             </li>
           ))}
         </ul>

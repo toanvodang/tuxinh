@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { categoryPath, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
-import { BellIcon, HangerIcon, HeartIcon, MenuIcon, PlusIcon, UserIcon } from "./Icons";
+import { HangerIcon, HeartIcon, MenuIcon, PlusIcon, UserIcon } from "./Icons";
+import { HeaderCategories } from "./HeaderCategories";
 import { SearchForm } from "./SearchForm";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -60,10 +61,11 @@ export async function Header() {
           </div>
 
           <div className="header-actions" style={{ marginLeft: "auto" }}>
-            <ThemeToggle />
-            <Link href="/thong-bao" className="icon-btn" aria-label="Thông báo">
-              <BellIcon />
-            </Link>
+            {/* Mobile: nút đổi giao diện nằm ở footer, header chỉ còn logo + tìm kiếm.
+                Chuông thông báo: thêm lại khi có thông báo (mốc 6), chỉ cho người đã đăng nhập — khách thì chuông luôn trống. */}
+            <span className="hide-mobile" style={{ display: "contents" }}>
+              <ThemeToggle />
+            </span>
             <Link href="/yeu-thich" className="icon-btn only-desktop" aria-label="Tin đã lưu">
               <HeartIcon />
             </Link>
@@ -81,13 +83,7 @@ export async function Header() {
           <SearchForm placeholder="Tìm váy, áo, size…" id="q-mobile" />
         </div>
 
-        <nav className="header-cats only-desktop" aria-label="Danh mục">
-          {categories.map((c) => (
-            <Link key={c.slug} href={categoryPath([c.slug])} className="chip">
-              {c.name}
-            </Link>
-          ))}
-        </nav>
+        <HeaderCategories categories={categories.map((c) => ({ slug: c.slug, name: c.name }))} />
       </div>
     </header>
   );

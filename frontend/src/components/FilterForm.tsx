@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { first, selected, type SearchParams } from "@/lib/listingQuery";
+import { first, selected, urlFilterKey, type SearchParams } from "@/lib/listingQuery";
 import type { AttributeDto, Province } from "@/lib/types";
 import { FilterFormShell } from "./FilterFormShell";
 import { ProvinceCombobox } from "./ProvinceCombobox";
 
 const DEFAULT_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "FREE"];
-const DEFAULT_CONDITIONS: AttributeDto["options"] = [
+export const DEFAULT_CONDITIONS: AttributeDto["options"] = [
   { value: "new_tag", label: "Mới còn tag" },
   { value: "like_new", label: "Như mới" },
   { value: "good", label: "Đã dùng tốt" },
@@ -30,7 +30,7 @@ export function FilterForm({
   attributes: AttributeDto[];
   provinces: Province[];
   idPrefix: string;
-  /** true ở thanh lọc desktop: chọn là lọc ngay. Bảng trượt mobile: bấm "Áp dụng" (mục 9.2). */
+  /** true ở thanh lọc desktop: chọn là lọc ngay, ô số lọc khi rời ô / Enter. Bảng trượt mobile: bấm "Áp dụng" (mục 9.2). */
   autoSubmit?: boolean;
 }) {
   const sizeAttr = attributes.find((a) => a.code === "size" || a.code === "shoe_size");
@@ -46,7 +46,7 @@ export function FilterForm({
   const lng = first(params, "lng");
 
   return (
-    <FilterFormShell action={action} autoSubmit={autoSubmit} className="filters">
+    <FilterFormShell action={action} autoSubmit={autoSubmit} urlKey={urlFilterKey(params)} className="filters">
       <div className="filters-body">
         {q && <input type="hidden" name="q" value={q} />}
         {lat && lng && (
