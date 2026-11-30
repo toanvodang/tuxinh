@@ -6,8 +6,8 @@ using TuXinh.Persistence;
 namespace TuXinh.Modules.Catalog.Infrastructure;
 
 /// <summary>
-/// Dữ liệu nền: danh mục, thuộc tính mặc định cho thời trang nữ (mục 3.1), 34 tỉnh/thành.
-/// Phường/xã thật (~3.300) nhập từ file chính thức bằng công cụ riêng; ở Development chỉ seed vài phường mẫu.
+/// Dữ liệu nền: danh mục, thuộc tính mặc định cho thời trang nữ (mục 3.1), 34 tỉnh/thành và 3.321 phường/xã chính thức
+/// (Data/wards.csv, nhúng vào DLL). Chạy ở mọi môi trường, chỉ thêm phần còn thiếu nên chạy lại nhiều lần không sao.
 /// </summary>
 internal sealed class CatalogSeeder : IDataSeeder
 {
@@ -29,11 +29,8 @@ internal sealed class CatalogSeeder : IDataSeeder
             await db.SaveChangesAsync(ct);
         }
 
-        if (includeDemoData && !await db.Set<Ward>().AnyAsync(ct))
-        {
-            SeedDemoWards(db);
-            await db.SaveChangesAsync(ct);
-        }
+        await BackfillProvinceOfficialCodesAsync(db, ct);
+        await SeedOfficialWardsAsync(db, includeDemoData, ct);
     }
 
     private static Point P(double lat, double lng) => Geo.CreatePoint(new Coordinate(lng, lat));
@@ -41,7 +38,6 @@ internal sealed class CatalogSeeder : IDataSeeder
     private static void SeedProvinces(AppDbContext db)
     {
         // 34 tỉnh/thành theo mô hình 2 cấp (từ 07/2025). Toạ độ là tâm hành chính GẦN ĐÚNG.
-        // OfficialCode để trống: điền khi nhập file đơn vị hành chính chính thức.
         (string Code, string Name, string? Short, double Lat, double Lng)[] provinces =
         [
             ("ha-noi", "Hà Nội", null, 21.0285, 105.8542),
@@ -84,35 +80,127 @@ internal sealed class CatalogSeeder : IDataSeeder
         foreach (var p in provinces)
         {
             // 6 thành phố lên đầu, còn lại theo thứ tự chữ cái như danh sách trên.
-            db.Add(new Province(p.Code, p.Name, p.Code, ++order) { ShortName = p.Short, Center = P(p.Lat, p.Lng) });
+            db.Add(new Province(p.Code, p.Name, p.Code, ++order)
+            {
+                ShortName = p.Short,
+                Center = P(p.Lat, p.Lng),
+                OfficialCode = OfficialProvinceCodes[p.Code],
+            });
         }
     }
 
-    private static void SeedDemoWards(AppDbContext db)
+    /// <summary>Mã tỉnh chính thức sau sắp xếp 07/2025 (Quyết định 19/2025/QĐ-TTg).</summary>
+    private static readonly Dictionary<string, string> OfficialProvinceCodes = new()
     {
-        // CHỈ DÙNG KHI DEV: mã "demo-..." không phải mã chính thức.
-        (string Province, string Name, double Lat, double Lng)[] wards =
-        [
-            ("ha-noi", "Phường Hoàn Kiếm", 21.0287, 105.8524),
-            ("ha-noi", "Phường Ba Đình", 21.0358, 105.8342),
-            ("ha-noi", "Phường Cầu Giấy", 21.0333, 105.7969),
-            ("ha-noi", "Phường Đống Đa", 21.0181, 105.8292),
-            ("tp-ho-chi-minh", "Phường Sài Gòn", 10.7769, 106.7009),
-            ("tp-ho-chi-minh", "Phường Bến Thành", 10.7725, 106.6980),
-            ("tp-ho-chi-minh", "Phường Tân Định", 10.7892, 106.6900),
-            ("tp-ho-chi-minh", "Phường Bình Thạnh", 10.8106, 106.7091),
-            ("da-nang", "Phường Hải Châu", 16.0678, 108.2208),
-            ("da-nang", "Phường Thanh Khê", 16.0640, 108.1900),
-            ("da-nang", "Phường Sơn Trà", 16.0860, 108.2440),
-            ("can-tho", "Phường Ninh Kiều", 10.0340, 105.7880),
-            ("hue", "Phường Thuận Hóa", 16.4637, 107.5909),
-        ];
+        ["ha-noi"] = "01", ["cao-bang"] = "04", ["tuyen-quang"] = "08", ["dien-bien"] = "11", ["lai-chau"] = "12",
+        ["son-la"] = "14", ["lao-cai"] = "15", ["thai-nguyen"] = "19", ["lang-son"] = "20", ["quang-ninh"] = "22",
+        ["bac-ninh"] = "24", ["phu-tho"] = "25", ["hai-phong"] = "31", ["hung-yen"] = "33", ["ninh-binh"] = "37",
+        ["thanh-hoa"] = "38", ["nghe-an"] = "40", ["ha-tinh"] = "42", ["quang-tri"] = "44", ["hue"] = "46",
+        ["da-nang"] = "48", ["quang-ngai"] = "51", ["gia-lai"] = "52", ["khanh-hoa"] = "56", ["dak-lak"] = "66",
+        ["lam-dong"] = "68", ["dong-nai"] = "75", ["tp-ho-chi-minh"] = "79", ["tay-ninh"] = "80", ["dong-thap"] = "82",
+        ["vinh-long"] = "86", ["an-giang"] = "91", ["can-tho"] = "92", ["ca-mau"] = "96",
+    };
 
-        foreach (var w in wards)
+    /// <summary>DB tạo trước khi có mã chính thức: điền bù (không ghi đè giá trị admin đã sửa).</summary>
+    private static async Task BackfillProvinceOfficialCodesAsync(AppDbContext db, CancellationToken ct)
+    {
+        var missing = await db.Set<Province>().Where(p => p.OfficialCode == null).ToListAsync(ct);
+        foreach (var province in missing)
         {
-            var slug = TuXinh.SharedKernel.Text.VietnameseText.Slugify(w.Name);
-            db.Add(new Ward($"demo-{w.Province}-{slug}", w.Province, w.Name, slug, P(w.Lat, w.Lng)));
+            province.OfficialCode = OfficialProvinceCodes.GetValueOrDefault(province.Code);
         }
+
+        if (missing.Count > 0)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    /// <summary>
+    /// Đồng bộ phường/xã chính thức từ Data/wards.csv. Khoá Code = mã 5 số chính thức (ổn định, tin đăng lưu mã này).
+    /// Thêm mã còn thiếu; mã đã có thì cập nhật tên + toạ độ nếu file đổi (vd. xã lên phường). Slug giữ nguyên để link cũ không chết.
+    /// Không xoá phường đã bỏ khỏi file: tin cũ còn trỏ tới. Nguồn và các chỗ đã sửa: xem Data/README.md.
+    /// </summary>
+    private static async Task SeedOfficialWardsAsync(AppDbContext db, bool includeDemoData, CancellationToken ct)
+    {
+        var rows = ReadWardsCsv();
+        var current = await db.Set<Ward>().ToDictionaryAsync(w => w.Code, ct);
+        var changed = rows.Count(r => current.TryGetValue(r.Code, out var w) && w.SyncOfficial(r.Name, r.Lat, r.Lng));
+        var existing = current.Keys.ToHashSet();
+        if (rows.All(r => existing.Contains(r.Code)))
+        {
+            if (changed > 0)
+            {
+                await db.SaveChangesAsync(ct);
+            }
+
+            return;
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        // DB dev cũ có phường mẫu "demo-..." trùng slug với phường thật: đổi slug tạm để nhập phường thật,
+        // sau đó chuyển tin mẫu sang phường thật cùng tên rồi xoá phường mẫu.
+        var hasDemoWards = existing.Any(c => c.StartsWith("demo-", StringComparison.Ordinal));
+        if (hasDemoWards)
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE catalog.wards SET slug = 'old-' || slug WHERE code LIKE 'demo-%' AND slug NOT LIKE 'old-%'", ct);
+        }
+
+        var slugs = (await db.Set<Ward>().AsNoTracking().Select(w => new { w.ProvinceCode, w.Slug }).ToListAsync(ct))
+            .Select(w => (w.ProvinceCode, w.Slug))
+            .ToHashSet();
+
+        foreach (var row in rows.Where(r => !existing.Contains(r.Code)))
+        {
+            // Hai tên chỉ khác dấu ("Tân An"/"Tần An") ra cùng slug: bản sau thêm mã phường cho khỏi trùng.
+            var slug = TuXinh.SharedKernel.Text.VietnameseText.Slugify(row.Name);
+            if (!slugs.Add((row.Province, slug)))
+            {
+                slug = $"{slug}-{row.Code}";
+                slugs.Add((row.Province, slug));
+            }
+
+            db.Add(new Ward(row.Code, row.Province, row.Name, slug, P(row.Lat, row.Lng)) { OfficialCode = row.Code });
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        if (hasDemoWards && includeDemoData)
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                UPDATE listings.listings l SET ward_code = w2.code
+                FROM catalog.wards w1
+                JOIN catalog.wards w2 ON w2.province_code = w1.province_code AND w2.name = w1.name AND w2.code NOT LIKE 'demo-%'
+                WHERE l.ward_code = w1.code AND w1.code LIKE 'demo-%';
+                DELETE FROM catalog.wards w
+                WHERE w.code LIKE 'demo-%' AND NOT EXISTS (SELECT 1 FROM listings.listings l WHERE l.ward_code = w.code);
+                """, ct);
+        }
+
+        await tx.CommitAsync(ct);
+    }
+
+    private static List<(string Code, string Province, double Lat, double Lng, string Name)> ReadWardsCsv()
+    {
+        using var stream = typeof(CatalogSeeder).Assembly.GetManifestResourceStream("TuXinh.Modules.Catalog.Data.wards.csv")
+            ?? throw new InvalidOperationException("Thiếu tài nguyên nhúng Data/wards.csv");
+        using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
+        var rows = new List<(string, string, double, double, string)>(3400);
+        reader.ReadLine(); // tiêu đề: code,province,lat,lng,name
+        while (reader.ReadLine() is { Length: > 0 } line)
+        {
+            // Tên để cột cuối: có dấu phẩy cũng không vỡ (tách tối đa 5 phần).
+            var parts = line.Split(',', 5);
+            rows.Add((parts[0], parts[1],
+                double.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture),
+                double.Parse(parts[3], System.Globalization.CultureInfo.InvariantCulture),
+                parts[4]));
+        }
+
+        return rows;
     }
 
     private static void SeedCategoriesAndAttributes(AppDbContext db)

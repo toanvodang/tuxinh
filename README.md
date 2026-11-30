@@ -27,7 +27,7 @@ cd frontend && npm install && npm run dev             # http://localhost:3000
 - Bảng theo dõi job Hangfire (dev): http://localhost:5080/jobs
 - Email gửi đi (dev): http://localhost:8025
 
-Dữ liệu mẫu (6 người bán, ~24 tin, vài phường của Hà Nội / TP.HCM / Đà Nẵng / Cần Thơ / Huế) chỉ được seed ở môi trường Development.
+Dữ liệu mẫu (6 người bán, ~24 tin) chỉ được seed ở môi trường Development. 34 tỉnh/thành và 3.321 phường/xã chính thức được nạp ở mọi môi trường.
 
 ## Cấu trúc
 
@@ -108,13 +108,13 @@ Production (dự kiến):
 |---|---|---|
 | 1 | Khung dự án, DB, design token, trang chủ / danh sách / chi tiết, dữ liệu mẫu | **Xong, đã chạy thử với PostgreSQL thật** (chưa thử trên trình duyệt thật) |
 | 2 | Bộ lọc đầy đủ (đếm kết quả trước khi áp dụng), gợi ý từ khoá, chịu lỗi gõ, lưu tìm kiếm | Chưa làm |
-| 3 | Đăng ký/đăng nhập (email, Facebook, Zalo), JWT + refresh token, hồ sơ, trang người bán, đồng ý điều khoản | Chưa làm |
+| 3 | Đăng ký/đăng nhập (email, Facebook, Zalo), JWT + refresh token, hồ sơ, trang người bán, đồng ý điều khoản | Chưa làm (khi xong: đăng nhập phải đặt claim `sub` để endpoint xem SĐT nhận ra người đã đăng nhập) |
 | 4 | Đăng tin, xử lý ảnh, chặn tin trùng, giới hạn tin/ngày, làm mới tin | Chưa làm |
 | 5 | Quản trị: duyệt tin, từ khoá cấm, báo cáo, nhật ký, cấu hình, 2FA, văn bản pháp lý | Chưa làm |
 | 6 | Yêu thích, theo dõi, thông báo, email gộp, chặn người dùng, dashboard, GA4 | Chưa làm |
 
 ### Việc ngoài code
 
-- Nhập dữ liệu phường/xã chính thức (~3.300 đơn vị, kèm toạ độ tâm) — hiện chỉ có 34 tỉnh/thành + vài phường mẫu.
+- ~~Nhập phường/xã chính thức~~: đã có 3.321 đơn vị kèm toạ độ tâm (xem `backend/src/Modules/TuXinh.Modules.Catalog/Data/README.md`).
 - Đăng ký website sàn giao dịch TMĐT với Bộ Công Thương; luật sư soạn Điều khoản, Quy chế, Chính sách bảo mật, thời hạn lưu dữ liệu.
 - Tài khoản: Cloudflare (R2, Turnstile), Facebook/Zalo app, nhà cung cấp OTP, dịch vụ gửi email, Sentry.

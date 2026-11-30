@@ -3,5 +3,9 @@
     <ProjectReference Include="..\..\TuXinh.SharedKernel\TuXinh.SharedKernel.csproj" />
     <ProjectReference Include="..\..\TuXinh.Persistence\TuXinh.Persistence.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- 3.321 phường/xã chính thức, nạp lúc khởi động bởi CatalogSeeder. -->
+    <EmbeddedResource Include="Data\wards.csv" LogicalName="TuXinh.Modules.Catalog.Data.wards.csv" />
+  </ItemGroup>
 </Project>
 

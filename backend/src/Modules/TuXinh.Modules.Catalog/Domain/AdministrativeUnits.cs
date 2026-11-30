@@ -59,4 +59,22 @@ public sealed class Ward
     public string Name { get; private set; } = string.Empty;
     public string Slug { get; private set; } = string.Empty;
     public Point Center { get; private set; } = null!;
+
+    /// <summary>Cập nhật theo file chính thức (đổi tên, xã lên phường, chỉnh toạ độ). Trả true nếu có thay đổi. Slug giữ nguyên.</summary>
+    public bool SyncOfficial(string name, double latitude, double longitude)
+    {
+        var moved = Math.Abs(Center.Y - latitude) > 1e-6 || Math.Abs(Center.X - longitude) > 1e-6;
+        if (Name == name && !moved)
+        {
+            return false;
+        }
+
+        Name = name;
+        if (moved)
+        {
+            Center = new Point(longitude, latitude) { SRID = 4326 };
+        }
+
+        return true;
+    }
 }
