@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using TuXinh.Modules.Catalog.Contracts;
 using TuXinh.Modules.Listings.Contracts;
+using TuXinh.Modules.Users.Contracts;
 
 namespace TuXinh.Modules.Listings.Application;
 
@@ -11,7 +12,7 @@ namespace TuXinh.Modules.Listings.Application;
 /// <c>?q=dam&amp;category=dam-du-tiec&amp;province=ha-noi&amp;priceMin=100000&amp;a.size=M,L&amp;r.waist_cm=64-70&amp;lat=..&amp;lng=..&amp;radiusKm=5&amp;sort=newest&amp;cursor=..</c>.
 /// Chỉ nhận thuộc tính admin đánh dấu "dùng lọc" và giá trị có trong danh sách lựa chọn.
 /// </summary>
-internal sealed partial class ListingQueryParser(ICatalogReader catalog)
+internal sealed partial class ListingQueryParser(ICatalogReader catalog, ISellerDirectory sellers)
 {
     public const int MaxLimit = 48;
     private const int MaxValuesPerAttribute = 10;
@@ -130,6 +131,13 @@ internal sealed partial class ListingQueryParser(ICatalogReader catalog)
             errors["ward"] = ["Mã phường/xã không hợp lệ."];
         }
 
+        // ?seller=username: tin của một người bán (trang /shop/{username}).
+        Guid? sellerId = null;
+        if (Str(qs, "seller") is { } seller)
+        {
+            sellerId = CodeRegex().IsMatch(seller) && await sellers.GetByUsernameAsync(seller, ct) is { } found ? found.Id : Guid.Empty;
+        }
+
         if (errors.Count > 0)
         {
             return (null, errors, category);
@@ -149,6 +157,7 @@ internal sealed partial class ListingQueryParser(ICatalogReader catalog)
             Longitude = lng,
             RadiusKm = radius,
             WithPhotosOnly = Str(qs, "photos") is "1" or "true",
+            SellerId = sellerId,
             Sort = sort,
             Cursor = Str(qs, "cursor"),
             Limit = limit,

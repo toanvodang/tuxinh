@@ -108,3 +108,72 @@ export type ListingDetail = {
   buyerWarningLevel: "strong" | "normal";
   similar: ListingCard[];
 };
+
+/** Trang người bán /shop/{username}. Không có SĐT/email. */
+export type SellerProfile = {
+  displayName: string;
+  username: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  provinceName: string | null;
+  phoneVerified: boolean;
+  isFoundingSeller: boolean;
+  joinedAt: string;
+  activeListings: number;
+  soldListings: number;
+  buyerWarningLevel: "strong" | "normal";
+};
+
+// ---- Tài khoản (chỉ dùng phía trình duyệt, không bao giờ cache) ----
+
+export type LinkedLogin = { provider: string; name: string | null; linkedAt: string };
+
+export type EmailPrefs = { followedSeller: boolean; favoriteChange: boolean; savedSearch: boolean; listingStatus: boolean };
+
+export type PendingConsent = { document: "terms" | "rules" | "privacy"; version: string };
+
+export type Me = {
+  id: string;
+  email: string | null;
+  emailVerified: boolean;
+  displayName: string;
+  username: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  phone: string | null;
+  phoneVerified: boolean;
+  showPhone: boolean;
+  zaloUrl: string | null;
+  provinceCode: string | null;
+  hasPassword: boolean;
+  logins: LinkedLogin[];
+  emailPrefs: EmailPrefs;
+  pendingConsents: PendingConsent[];
+  createdAt: string;
+};
+
+export type AuthResponse = { user: Me };
+
+export type LoginProvider = { name: string; label: string };
+
+export type SessionInfo = {
+  id: string;
+  method: string;
+  device: string | null;
+  ip: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  isCurrent: boolean;
+};
+
+export type AuditEntry = {
+  action: string;
+  field: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+  at: string;
+  ip: string | null;
+  device: string | null;
+};
+
+export type AuditPage = { items: AuditEntry[]; nextBefore: number | null };

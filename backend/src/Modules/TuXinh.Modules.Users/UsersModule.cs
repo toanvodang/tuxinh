@@ -1,10 +1,17 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
+using TuXinh.Modules.Users.Application;
 using TuXinh.Modules.Users.Contracts;
 using TuXinh.Modules.Users.Domain;
+using TuXinh.Modules.Users.Infrastructure;
 using TuXinh.Persistence;
+using TuXinh.SharedKernel.Auth;
 using TuXinh.SharedKernel.Modules;
 
 namespace TuXinh.Modules.Users;
@@ -15,38 +22,82 @@ public sealed class UsersModule : IModule
 
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
+        var auth = configuration.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
+        if (Encoding.UTF8.GetByteCount(auth.Jwt.SigningKey) < 32)
+        {
+            throw new InvalidOperationException(
+                "Thiếu Auth:Jwt:SigningKey (tối thiểu 32 byte). Production đặt qua biến môi trường Auth__Jwt__SigningKey.");
+        }
+
+        services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.Section));
         services.AddSingleton<IModelContributor, UsersModelContributor>();
         services.AddScoped<ISellerDirectory, SellerDirectory>();
         services.AddScoped<IDataSeeder, UsersDemoSeeder>();
+
+        services.AddHttpContextAccessor();
+        services.AddHttpClient("oauth", c => c.Timeout = TimeSpan.FromSeconds(10));
+        services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.AddSingleton<TokenService>();
+        services.AddSingleton<AuthCookies>();
+        services.AddScoped<SessionValidator>();
+        services.AddScoped<RequestInfo>();
+        services.AddScoped<UsernameGenerator>();
+        services.AddScoped<ConsentService>();
+        services.AddScoped<AuditLog>();
+        services.AddScoped<MeQueries>();
+        services.AddScoped<MeService>();
+        services.AddScoped<AuthService>();
+        services.AddScoped<IExternalLoginProvider, FacebookLoginProvider>();
+        services.AddScoped<IExternalLoginProvider, ZaloLoginProvider>();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(o =>
+            {
+                // Giữ nguyên tên claim "sub"/"sid" (không đổi sang URI dài kiểu ClaimTypes.NameIdentifier).
+                o.MapInboundClaims = false;
+                o.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = auth.Jwt.Issuer,
+                    ValidAudience = auth.Jwt.Audience,
+                    IssuerSigningKey = TokenService.SigningKey(auth.Jwt),
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                    ClockSkew = TimeSpan.FromSeconds(30),
+                    NameClaimType = AuthConstants.SubjectClaim,
+                };
+                o.Events = new JwtBearerEvents
+                {
+                    // App mobile gửi "Authorization: Bearer ..."; web gửi cookie HttpOnly.
+                    OnMessageReceived = ctx =>
+                    {
+                        if (string.IsNullOrEmpty(ctx.Request.Headers.Authorization))
+                        {
+                            ctx.Token = ctx.Request.Cookies[AuthConstants.AccessCookie];
+                        }
+
+                        return Task.CompletedTask;
+                    },
+                    // JWT còn hạn nhưng phiên đã đăng xuất từ xa / tài khoản bị khoá → coi như chưa đăng nhập.
+                    OnTokenValidated = async ctx =>
+                    {
+                        var userId = ctx.Principal?.UserId();
+                        var sessionId = ctx.Principal?.SessionId();
+                        var validator = ctx.HttpContext.RequestServices.GetRequiredService<SessionValidator>();
+                        if (userId is null || sessionId is null
+                            || !await validator.IsActiveAsync(sessionId.Value, userId.Value, ctx.HttpContext.RequestAborted))
+                        {
+                            ctx.Fail("Session revoked");
+                        }
+                    },
+                };
+            });
+        services.AddAuthorization();
     }
 
-    // Đăng ký/đăng nhập, hồ sơ, trang /shop/{username}: mốc 3.
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
+        AuthEndpoints.Map(api);
+        MeEndpoints.Map(api);
     }
-}
-
-internal sealed class UsersModelContributor : IModelContributor
-{
-    public void Configure(ModelBuilder modelBuilder) =>
-        modelBuilder.Entity<User>(b =>
-        {
-            b.ToTable("users", "users");
-            b.HasKey(x => x.Id);
-            b.Ignore(x => x.DomainEvents);
-            b.Property(x => x.Email).HasMaxLength(254);
-            b.Property(x => x.EmailNormalized).HasMaxLength(254);
-            b.HasIndex(x => x.EmailNormalized).IsUnique();
-            b.Property(x => x.DisplayName).HasMaxLength(60);
-            b.Property(x => x.Username).HasMaxLength(40);
-            b.HasIndex(x => x.Username).IsUnique();
-            b.Property(x => x.AvatarUrl).HasMaxLength(500);
-            b.Property(x => x.Bio).HasMaxLength(500);
-            b.Property(x => x.Phone).HasMaxLength(20);
-            b.Property(x => x.ZaloUrl).HasMaxLength(200);
-            b.Property(x => x.ProvinceCode).HasMaxLength(50);
-            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
-        });
 }
 
 internal sealed class SellerDirectory(AppDbContext db) : ISellerDirectory
@@ -73,12 +124,15 @@ internal sealed class SellerDirectory(AppDbContext db) : ISellerDirectory
     private static IQueryable<SellerSummary> Project(IQueryable<User> query) =>
         query.AsNoTracking()
             .Where(u => u.Status == UserStatus.Active)
-            .Select(u => new SellerSummary(u.Id, u.DisplayName, u.Username, u.AvatarUrl, u.PhoneVerifiedAt != null, u.IsFoundingSeller, u.CreatedAt));
+            .Select(u => new SellerSummary(
+                u.Id, u.DisplayName, u.Username, u.AvatarUrl, u.PhoneVerifiedAt != null, u.IsFoundingSeller, u.CreatedAt, u.Bio, u.ProvinceCode));
 }
 
-/// <summary>Người bán mẫu, chỉ ở Development.</summary>
-internal sealed class UsersDemoSeeder(TimeProvider clock) : IDataSeeder
+/// <summary>Người bán mẫu, chỉ ở Development. Mật khẩu chung <see cref="DemoPassword"/> để thử đăng nhập.</summary>
+internal sealed class UsersDemoSeeder(TimeProvider clock, IPasswordHasher<User> hasher) : IDataSeeder
 {
+    public const string DemoPassword = "tuxinh123";
+
     public int Order => 20;
 
     public async Task SeedAsync(AppDbContext db, bool includeDemoData, CancellationToken ct)
@@ -90,10 +144,15 @@ internal sealed class UsersDemoSeeder(TimeProvider clock) : IDataSeeder
 
         if (await db.Set<User>().AnyAsync(ct))
         {
-            // DB dev tạo trước khi có SĐT mẫu: điền bù để thử nút "Gọi" mà không phải xoá DB.
+            // DB dev tạo trước khi có SĐT mẫu / mật khẩu: điền bù để thử mà không phải xoá DB.
             await db.Set<User>()
-                .Where(u => u.Phone == null && u.Email.EndsWith("@example.com"))
+                .Where(u => u.Phone == null && u.Email != null && u.Email.EndsWith("@example.com"))
                 .ExecuteUpdateAsync(s => s.SetProperty(u => u.Phone, "0900000000"), ct);
+            var noPassword = await db.Set<User>()
+                .Where(u => u.PasswordHash == null && u.Email != null && u.Email.EndsWith("@example.com"))
+                .ToListAsync(ct);
+            noPassword.ForEach(u => u.PasswordHash = hasher.HashPassword(u, DemoPassword));
+            await db.SaveChangesAsync(ct);
             return;
         }
 
@@ -111,7 +170,7 @@ internal sealed class UsersDemoSeeder(TimeProvider clock) : IDataSeeder
         for (var i = 0; i < sellers.Length; i++)
         {
             var s = sellers[i];
-            db.Add(new User($"{s.Username}@example.com", s.Name, s.Username, now.AddDays(-s.DaysAgo))
+            var user = new User($"{s.Username}@example.com", s.Name, s.Username, now.AddDays(-s.DaysAgo))
             {
                 EmailVerifiedAt = now.AddDays(-s.DaysAgo),
                 // Số giả 0900 000 00x (không phải thuê bao thật). Người bán cuối chọn ẩn số để thử nhánh "ẩn SĐT".
@@ -119,7 +178,11 @@ internal sealed class UsersDemoSeeder(TimeProvider clock) : IDataSeeder
                 ShowPhone = i < sellers.Length - 1,
                 PhoneVerifiedAt = s.PhoneVerified ? now.AddDays(-s.DaysAgo + 1) : null,
                 IsFoundingSeller = s.Founding,
-            });
+                Bio = i == 0 ? "Pass lại đồ đi tiệc, váy công sở mặc 1–2 lần. Hàng đúng mô tả, xem tận nơi ở Hà Nội." : null,
+                ProvinceCode = i == 0 ? "ha-noi" : null,
+            };
+            user.PasswordHash = hasher.HashPassword(user, DemoPassword);
+            db.Add(user);
         }
 
         await db.SaveChangesAsync(ct);

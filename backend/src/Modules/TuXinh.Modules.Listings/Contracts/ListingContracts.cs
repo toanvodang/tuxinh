@@ -35,6 +35,20 @@ public sealed record SellerBlock(
     int ActiveListings,
     int SoldListings);
 
+/// <summary>Trang người bán (mục 6.3). Không có SĐT/email.</summary>
+public sealed record SellerProfile(
+    string DisplayName,
+    string Username,
+    string? AvatarUrl,
+    string? Bio,
+    string? ProvinceName,
+    bool PhoneVerified,
+    bool IsFoundingSeller,
+    DateTimeOffset JoinedAt,
+    int ActiveListings,
+    int SoldListings,
+    string BuyerWarningLevel);
+
 /// <param name="BuyerWarningLevel">"strong" khi người bán mới dưới 7 ngày hoặc chưa xác thực SĐT (mục 5.4), ngược lại "normal".</param>
 public sealed record ListingDetail(
     long Seq,
@@ -93,6 +107,9 @@ public sealed record ListingSearchQuery
     public double? RadiusKm { get; init; }
     public bool WithPhotosOnly { get; init; }
     public Guid? ExcludeListingId { get; init; }
+
+    /// <summary>Chỉ tin của một người bán (trang /shop/{username}). Guid.Empty = người bán không tồn tại → không có tin.</summary>
+    public Guid? SellerId { get; init; }
     public string Sort { get; init; } = ListingSorts.Newest;
     public string? Cursor { get; init; }
     public int Limit { get; init; } = 24;

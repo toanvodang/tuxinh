@@ -67,6 +67,11 @@ internal sealed class PostgresListingSearch(
             where.Add("l.image_count > 0");
         }
 
+        if (query.SellerId is { } sellerId)
+        {
+            where.Add($"l.seller_id = {P(sellerId)}");
+        }
+
         if (query.ExcludeListingId is { } excluded)
         {
             where.Add($"l.id <> {P(excluded)}");

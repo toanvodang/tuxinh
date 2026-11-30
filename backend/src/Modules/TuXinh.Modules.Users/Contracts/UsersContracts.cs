@@ -8,7 +8,9 @@ public sealed record SellerSummary(
     string? AvatarUrl,
     bool PhoneVerified,
     bool IsFoundingSeller,
-    DateTimeOffset JoinedAt)
+    DateTimeOffset JoinedAt,
+    string? Bio,
+    string? ProvinceCode)
 {
     /// <summary>Tài khoản dưới 7 ngày: trang chi tiết hiện cảnh báo nổi bật hơn (mục 5.4).</summary>
     public bool IsNewAccount(DateTimeOffset now) => now - JoinedAt < TimeSpan.FromDays(7);

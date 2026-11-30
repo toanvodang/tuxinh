@@ -27,6 +27,9 @@ cd frontend && npm install && npm run dev             # http://localhost:3000
 - Bảng theo dõi job Hangfire (dev): http://localhost:5080/jobs
 - Email gửi đi (dev): http://localhost:8025
 
+- Mở web bằng **http://localhost:3000** (không dùng 127.0.0.1): cookie đăng nhập do API `localhost:5080` đặt chỉ được gửi khi web cũng là `localhost`.
+- Tài khoản mẫu: email `shop-thao-vy@example.com` (5 người bán còn lại tương tự, xem `UsersDemoSeeder`), mật khẩu `tuxinh123`.
+
 Dữ liệu mẫu (6 người bán, ~24 tin) chỉ được seed ở môi trường Development. 34 tỉnh/thành và 3.321 phường/xã chính thức được nạp ở mọi môi trường.
 
 ## Cấu trúc
@@ -37,7 +40,7 @@ backend/
   src/TuXinh.Persistence/      AppDbContext dùng chung, outbox + job phát sự kiện, cấu hình hệ thống, migration
   src/Modules/
     TuXinh.Modules.Catalog/    danh mục 3 cấp, thuộc tính động, 34 tỉnh/thành → phường/xã
-    TuXinh.Modules.Users/      người dùng (mốc 1: hồ sơ người bán)
+    TuXinh.Modules.Users/      tài khoản: đăng ký/đăng nhập, phiên, hồ sơ, nhật ký, đồng ý điều khoản
     TuXinh.Modules.Listings/   tin đăng, tìm kiếm, HOT hôm nay, lượt xem, job hết hạn
   src/TuXinh.Api/              host: bảo mật, rate limit, log, health check, Hangfire
 frontend/
@@ -75,13 +78,21 @@ CI báo lỗi nếu đổi model mà quên tạo migration.
 ## Bảo mật
 
 - Security header ở cả API và web (CSP, HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
-- Rate limit theo IP: chung 300/phút, ghi sự kiện 60/phút, thao tác nhạy cảm 10/phút.
+- Rate limit: chung 300/phút/IP, ghi sự kiện 60/phút/IP, đăng nhập 30/phút/IP, đăng ký / quên mật khẩu / đổi mật khẩu 10/phút/IP,
+  xem SĐT người bán 30/phút (theo tài khoản nếu đã đăng nhập, theo IP nếu là khách), email quên mật khẩu tối đa 3/giờ/tài khoản.
+  Không siết đăng nhập theo IP quá chặt vì nhà mạng di động cho nhiều thuê bao dùng chung 1 IP; dò mật khẩu đã bị chặn bằng khoá theo tài khoản.
 - IP thật chỉ lấy từ proxy đã khai báo (`ReverseProxy:KnownProxies`) — tránh giả `X-Forwarded-For` để lách rate limit.
 - Truy vấn SQL viết tay đều dùng tham số; mô tả tin là chữ thuần (React tự escape); JSON-LD escape `<`.
 - Lỗi trả ProblemDetails, không lộ stack trace; log không ghi body, mật khẩu, token, số điện thoại.
-- SĐT người bán không nằm trong dữ liệu/HTML trang chi tiết (được cache công khai): bấm Gọi/Zalo mới lấy qua `POST /api/v1/listings/{seq}/contact` — không cache, giới hạn 10 lần/phút/IP, ghi log, đếm lượt liên hệ cho "HOT hôm nay".
+- SĐT người bán không nằm trong dữ liệu/HTML trang chi tiết (được cache công khai): bấm Gọi/Zalo mới lấy qua `POST /api/v1/listings/{seq}/contact` — không cache, giới hạn 30 lần/phút theo tài khoản hoặc IP, ghi log, đếm lượt liên hệ cho "HOT hôm nay".
   Giai đoạn 1 khách chưa đăng nhập vẫn xem được; giai đoạn 2 bắt đăng nhập bằng cấu hình `contact.require_login = true` (bảng `platform.settings`), không phải sửa code.
 - Không lưu vị trí thật người bán: tin dùng tâm phường/xã, khoảng cách làm tròn.
+- Đăng nhập (mục 6.1): JWT 15 phút + refresh token xoay vòng (DB chỉ lưu SHA-256; dùng lại token cũ quá 30 giây = bị đánh cắp → thu hồi phiên).
+  Web giữ token trong cookie `HttpOnly; SameSite=Lax` (refresh token chỉ gửi tới `/api/v1/auth`); app mobile gửi header `X-Auth-Mode: token` để nhận token trong body.
+  Request ghi có cookie phải kèm header `X-Requested-With` (chống CSRF). Sai mật khẩu 5 lần → khoá 15 phút. Mật khẩu PBKDF2 (ASP.NET Core Identity).
+  Đăng xuất từ xa / đổi mật khẩu có hiệu lực ngay (kiểm phiên mỗi request, nhớ 30 giây). Facebook/Zalo theo OAuth code + PKCE, state trong cookie mã hoá 10 phút;
+  chỉ tự gắn Facebook vào tài khoản có sẵn khi email tài khoản đó đã xác thực.
+- Nhật ký tài khoản (đăng nhập, đổi thông tin cũ → mới, thiết bị) và bằng chứng đồng ý điều khoản theo phiên bản (mục 6.7, 6.8).
 - Bí mật chỉ đặt trong biến môi trường (`.env`, không commit). Mẫu: `.env.example`.
 - CI quét lỗ hổng gói NuGet và npm.
 
@@ -108,7 +119,7 @@ Production (dự kiến):
 |---|---|---|
 | 1 | Khung dự án, DB, design token, trang chủ / danh sách / chi tiết, dữ liệu mẫu | **Xong, đã chạy thử với PostgreSQL thật** (chưa thử trên trình duyệt thật) |
 | 2 | Bộ lọc đầy đủ (đếm kết quả trước khi áp dụng), gợi ý từ khoá, chịu lỗi gõ, lưu tìm kiếm | Chưa làm |
-| 3 | Đăng ký/đăng nhập (email, Facebook, Zalo), JWT + refresh token, hồ sơ, trang người bán, đồng ý điều khoản | Chưa làm (khi xong: đăng nhập phải đặt claim `sub` để endpoint xem SĐT nhận ra người đã đăng nhập) |
+| 3 | Đăng ký/đăng nhập (email, Facebook, Zalo), JWT + refresh token, hồ sơ, trang người bán, đồng ý điều khoản | **Xong phần code**, đã thử API bằng curl với PostgreSQL + Mailpit thật; chưa thử trên trình duyệt thật, Facebook/Zalo chưa thử (cần App ID). Chưa làm: ảnh đại diện (mốc 4), OTP SĐT, xuất/xoá dữ liệu cá nhân |
 | 4 | Đăng tin, xử lý ảnh, chặn tin trùng, giới hạn tin/ngày, làm mới tin | Chưa làm |
 | 5 | Quản trị: duyệt tin, từ khoá cấm, báo cáo, nhật ký, cấu hình, 2FA, văn bản pháp lý | Chưa làm |
 | 6 | Yêu thích, theo dõi, thông báo, email gộp, chặn người dùng, dashboard, GA4 | Chưa làm |

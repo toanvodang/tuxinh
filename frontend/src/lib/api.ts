@@ -1,5 +1,5 @@
 import "server-only";
-import type { CategoryDetail, CategoryTreeNode, CursorPage, HomeFeed, ListingCard, ListingDetail, Province } from "./types";
+import type { CategoryDetail, CategoryTreeNode, CursorPage, HomeFeed, ListingCard, ListingDetail, Province, SellerProfile } from "./types";
 
 /**
  * Gọi API từ phía server Next.js (mạng nội bộ, không qua Internet).
@@ -56,6 +56,10 @@ export const api = {
   provinces: () => getJson<Province[]>("/locations/provinces", { revalidate: 3600, tags: ["catalog"], softFail: true }),
 
   listing: (seq: number) => getJson<ListingDetail>(`/listings/${seq}`, { revalidate: 60, tags: [`listing:${seq}`] }),
+
+  /** Trang người bán: thông tin công khai (danh sách tin lấy qua search với seller=). */
+  seller: (username: string) =>
+    getJson<SellerProfile>(`/sellers/${encodeURIComponent(username)}`, { revalidate: 60, tags: [`seller:${username}`] }),
 
   /** Danh sách có lọc: trang noindex, render theo yêu cầu; lỗi thì hiện thông báo thay vì trang lỗi. */
   search: (query: URLSearchParams) =>

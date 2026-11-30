@@ -1,18 +1,91 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { ShieldIcon } from "@/components/Icons";
+import { ListingCard } from "@/components/ListingCard";
+import { LoadMore } from "@/components/LoadMore";
+import { api } from "@/lib/api";
+import { formatMonthYear } from "@/lib/format";
 
-// Trang người bán /shop/{username} (mục 6.3): thông tin công khai + danh sách tin — mốc 3.
-export const metadata: Metadata = { title: "Trang người bán", robots: { index: false, follow: true } };
+// Trang người bán /shop/{username} (mục 6.3): thông tin công khai + tin đang đăng. Không có SĐT/email.
+// ISR 60 giây như trang tin.
+export const revalidate = 60;
+
+export async function generateStaticParams() {
+  return []; // Không dựng sẵn lúc build; mỗi shop được tạo theo yêu cầu rồi cache.
+}
+
+const getSeller = cache((username: string) => (/^[a-z0-9-]{1,40}$/.test(username) ? api.seller(username) : Promise.resolve(null)));
+
+export async function generateMetadata({ params }: PageProps<"/shop/[username]">): Promise<Metadata> {
+  const seller = await getSeller((await params).username);
+  if (!seller) return { title: "Không tìm thấy người bán", robots: { index: false } };
+  return {
+    title: `${seller.displayName} – tủ đồ pass`,
+    description: seller.bio?.slice(0, 160) ?? `${seller.activeListings} món đang pass của ${seller.displayName}.`,
+    alternates: { canonical: `/shop/${seller.username}` },
+    // Shop chưa có tin nào là trang mỏng: không cho index.
+    robots: { index: seller.activeListings > 0, follow: true },
+  };
+}
 
 export default async function ShopPage({ params }: PageProps<"/shop/[username]">) {
   const { username } = await params;
+  const seller = await getSeller(username);
+  if (!seller) notFound();
+
+  const query = new URLSearchParams({ seller: seller.username, limit: "24" });
+  const page = await api.search(query);
+  const items = page?.items ?? [];
+
   return (
-    <div className="container prose">
-      <h1>Tủ đồ của @{username}</h1>
-      <p className="muted">Trang người bán đang được xây dựng (mốc 3).</p>
-      <Link href="/" className="btn btn-outline">
-        Về trang chủ
-      </Link>
+    <div className="container">
+      <section className="shop-head" aria-label="Người bán">
+        <div className="avatar" aria-hidden="true">
+          {seller.displayName.trim().charAt(0).toUpperCase()}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1>{seller.displayName}</h1>
+          {(seller.phoneVerified || seller.isFoundingSeller) && (
+            <div className="seller-badges">
+              {seller.phoneVerified && (
+                <span className="verified">
+                  <ShieldIcon size={16} /> Đã xác thực SĐT
+                </span>
+              )}
+              {seller.isFoundingSeller && <span className="verified">★ Shop sáng lập</span>}
+            </div>
+          )}
+          <p className="muted" style={{ margin: "4px 0 0" }}>
+            {seller.provinceName ? `${seller.provinceName} · ` : ""}Tham gia từ {formatMonthYear(seller.joinedAt)} ·{" "}
+            {seller.activeListings} tin đang đăng · {seller.soldListings} đã bán
+          </p>
+          {seller.bio && <p className="shop-bio">{seller.bio}</p>}
+        </div>
+      </section>
+
+      {seller.buyerWarningLevel === "strong" && (
+        <div className="alert alert-strong" role="note" style={{ marginBottom: 24 }}>
+          <p>
+            <strong>{seller.phoneVerified ? "Người bán mới tham gia." : "Người bán chưa xác thực số điện thoại."}</strong> Kiểm tra hàng
+            trước khi trả tiền, không chuyển cọc cho người lạ.
+          </p>
+        </div>
+      )}
+
+      <h2 className="h-section">Đang pass</h2>
+      {items.length === 0 ? (
+        <p className="muted">{page ? "Người bán chưa có tin nào đang hiển thị." : "Không tải được danh sách tin, vui lòng thử lại."}</p>
+      ) : (
+        <>
+          <div className="grid">
+            {items.map((card) => (
+              <ListingCard key={card.seq} card={card} />
+            ))}
+          </div>
+          <LoadMore query={query.toString()} initialCursor={page?.nextCursor ?? null} />
+        </>
+      )}
     </div>
   );
 }

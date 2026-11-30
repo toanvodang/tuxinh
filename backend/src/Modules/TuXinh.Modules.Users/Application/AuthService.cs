@@ -40,6 +40,7 @@ internal sealed class AuthService(
     private static readonly TimeSpan VerifyEmailLifetime = TimeSpan.FromHours(24);
     private static readonly TimeSpan ResetPasswordLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan SignupTicketLifetime = TimeSpan.FromMinutes(30);
+    private const int MaxResetEmailsPerHour = 3;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     // So mật khẩu với hash giả khi email không tồn tại: thời gian phản hồi như nhau, không dò được email nào đã đăng ký qua đăng nhập.
@@ -325,6 +326,16 @@ internal sealed class AuthService(
         if (user?.Email is not null)
         {
             var now = clock.GetUtcNow();
+            // Mỗi tài khoản tối đa 3 email đặt lại mật khẩu/giờ: không cho ai đó spam hộp thư người khác qua form này.
+            // Vượt thì vẫn trả 204 như bình thường (không để lộ email có tồn tại hay không).
+            var sinceHour = now.AddHours(-1);
+            if (await db.Set<UserToken>().CountAsync(
+                    t => t.UserId == user.Id && t.Purpose == UserTokenPurpose.ResetPassword && t.CreatedAt > sinceHour, ct) >= MaxResetEmailsPerHour)
+            {
+                logger.LogInformation("Password reset email skipped for user {UserId}: hourly limit reached", user.Id);
+                return TypedResults.NoContent();
+            }
+
             await InvalidateTokensAsync(user.Id, UserTokenPurpose.ResetPassword, now, ct);
             var (token, hash) = TokenService.NewOpaqueToken();
             db.Add(new UserToken(user.Id, UserTokenPurpose.ResetPassword, hash, now, ResetPasswordLifetime));
@@ -607,7 +618,7 @@ internal sealed class AuthService(
         return await db.Set<UserToken>().FirstOrDefaultAsync(t => t.TokenHash == hash && t.Purpose == purpose, ct);
     }
 
-    private async Task InvalidateTokensAsync(Guid userId, string purpose, DateTimeOffset now, CancellationToken ct)
+    public async Task InvalidateTokensAsync(Guid userId, string purpose, DateTimeOffset now, CancellationToken ct)
     {
         var open = await db.Set<UserToken>().Where(t => t.UserId == userId && t.Purpose == purpose && t.UsedAt == null).ToListAsync(ct);
         open.ForEach(t => t.MarkUsed(now));

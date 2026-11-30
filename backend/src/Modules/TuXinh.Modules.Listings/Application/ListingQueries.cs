@@ -149,6 +149,30 @@ internal sealed class ListingQueries(
             similar.Items);
     }
 
+    /// <summary>Trang người bán /shop/{username} (mục 6.3): thông tin công khai + số tin. Danh sách tin lấy qua /listings?seller=.</summary>
+    public async Task<SellerProfile?> GetSellerAsync(string username, CancellationToken ct)
+    {
+        if (await sellers.GetByUsernameAsync(username, ct) is not { } seller)
+        {
+            return null;
+        }
+
+        var counts = await db.Set<Listing>().AsNoTracking()
+            .Where(l => l.SellerId == seller.Id && (l.Status == ListingStatus.Active || l.Status == ListingStatus.Sold))
+            .GroupBy(l => l.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+        var province = seller.ProvinceCode is null ? null
+            : (await catalog.GetProvincesAsync(ct)).FirstOrDefault(p => p.Code == seller.ProvinceCode)?.Name;
+
+        return new SellerProfile(
+            seller.DisplayName, seller.Username, seller.AvatarUrl, seller.Bio, province,
+            seller.PhoneVerified, seller.IsFoundingSeller, seller.JoinedAt,
+            counts.FirstOrDefault(c => c.Status == ListingStatus.Active)?.Count ?? 0,
+            counts.FirstOrDefault(c => c.Status == ListingStatus.Sold)?.Count ?? 0,
+            seller.IsNewAccount(clock.GetUtcNow()) || !seller.PhoneVerified ? "strong" : "normal");
+    }
+
     /// <summary>
     /// Trả SĐT/Zalo người bán của 1 tin đang hiển thị (null: tin không tồn tại / không còn "Đang hiển thị" / người bán bị khoá)
     /// và đếm 1 lượt liên hệ cho "HOT hôm nay" — mỗi khách 1 lần / tin / 6 giờ, cùng cách chống đếm trùng với lượt xem.

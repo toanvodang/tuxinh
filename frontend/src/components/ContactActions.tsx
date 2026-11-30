@@ -2,9 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ApiError, apiFetch } from "@/lib/client";
 import { ChatIcon, PhoneIcon } from "./Icons";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
 
 type Contact = { phone: string | null; zaloUrl: string | null };
 type RevealResult = { ok: true; contact: Contact } | { ok: false; loginRequired?: boolean; message: string };
@@ -106,18 +105,15 @@ export function ContactActions({ seq, loginHref, variant }: { seq: number; login
 }
 
 async function fetchContact(seq: number): Promise<RevealResult> {
-  let res: Response;
+  // apiFetch: gửi cookie đăng nhập + header chống CSRF, tự làm mới phiên khi access token hết hạn.
   try {
-    // credentials: giai đoạn 2 đăng nhập bằng cookie thì API mới biết ai đang xem.
-    res = await fetch(`${API_URL}/api/v1/listings/${seq}/contact`, { method: "POST", mode: "cors", credentials: "include" });
-  } catch {
-    return { ok: false, message: "Không kết nối được, vui lòng thử lại." };
+    return { ok: true, contact: await apiFetch<Contact>(`/listings/${seq}/contact`, { method: "POST" }) };
+  } catch (e) {
+    const status = e instanceof ApiError ? e.problem.status : 0;
+    if (status === 401) return { ok: false, loginRequired: true, message: "Vui lòng đăng nhập để xem số điện thoại." };
+    if (status === 404) return { ok: false, message: "Tin này không còn nhận liên hệ." };
+    return { ok: false, message: e instanceof ApiError ? e.problem.title : "Có lỗi xảy ra, vui lòng thử lại." };
   }
-  if (res.ok) return { ok: true, contact: (await res.json()) as Contact };
-  if (res.status === 401) return { ok: false, loginRequired: true, message: "Vui lòng đăng nhập để xem số điện thoại." };
-  if (res.status === 404) return { ok: false, message: "Tin này không còn nhận liên hệ." };
-  if (res.status === 429) return { ok: false, message: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút." };
-  return { ok: false, message: "Có lỗi xảy ra, vui lòng thử lại." };
 }
 
 /** Chỉ nhận link zalo.me; không có thì dùng số điện thoại (zalo.me/{sđt}). */

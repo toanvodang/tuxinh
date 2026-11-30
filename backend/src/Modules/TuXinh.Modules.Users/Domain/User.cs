@@ -309,6 +309,7 @@ public static class AuditActions
     public const string PasswordChanged = "password.changed";
     public const string PasswordReset = "password.reset";
     public const string EmailVerified = "email.verified";
+    public const string EmailChanged = "email.changed";
     public const string LoginLinked = "login.linked";
     public const string LoginUnlinked = "login.unlinked";
     public const string ConsentAccepted = "consent.accepted";

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { categoryPath, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
-import { HangerIcon, HeartIcon, MenuIcon, PlusIcon, UserIcon } from "./Icons";
+import { AccountButton } from "./AccountButton";
+import { HangerIcon, HeartIcon, MenuIcon, PlusIcon } from "./Icons";
 import { HeaderCategories } from "./HeaderCategories";
 import { SearchForm } from "./SearchForm";
 import { ThemeToggle } from "./ThemeToggle";
@@ -47,7 +48,7 @@ export async function Header() {
               </ul>
               <h2>Tài khoản</h2>
               <ul>
-                <li><Link href="/dang-nhap">Đăng nhập</Link></li>
+                <AccountButton variant="drawer" />
                 <li><Link href="/dang-tin">Đăng tin</Link></li>
                 <li><Link href="/yeu-thich">Tin đã lưu</Link></li>
               </ul>
@@ -69,9 +70,7 @@ export async function Header() {
             <Link href="/yeu-thich" className="icon-btn only-desktop" aria-label="Tin đã lưu">
               <HeartIcon />
             </Link>
-            <Link href="/dang-nhap" className="header-login only-desktop">
-              <UserIcon size={20} /> Đăng nhập
-            </Link>
+            <AccountButton variant="header" />
             {/* Tablet/laptop nhỏ không có thanh dưới đáy → nút quan trọng nhất phải nằm trên header (mobile: nút + ở BottomNav). */}
             <Link href="/dang-tin" className="btn btn-primary hide-mobile">
               Đăng tin <PlusIcon size={18} />

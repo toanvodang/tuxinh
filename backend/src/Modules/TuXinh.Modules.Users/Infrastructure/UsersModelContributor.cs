@@ -56,6 +56,9 @@ internal sealed class UsersModelContributor : IModelContributor
             b.Property(x => x.PreviousTokenHash).HasMaxLength(64);
             b.Property(x => x.Ip).HasMaxLength(45);
             b.Property(x => x.UserAgent).HasMaxLength(300);
+            // Cột hệ thống xmin của PostgreSQL làm concurrency token: 2 tab cùng làm mới token → 1 bản ghi thắng,
+            // bản kia nhận DbUpdateConcurrencyException và thử lại (AuthService.RefreshAsync). Không tạo cột mới.
+            b.Property<uint>("xmin").HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
             b.HasIndex(x => x.TokenHash).IsUnique();
             b.HasIndex(x => x.PreviousTokenHash);
             b.HasIndex(x => new { x.UserId, x.RevokedAt });

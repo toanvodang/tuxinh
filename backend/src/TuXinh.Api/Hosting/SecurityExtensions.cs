@@ -2,6 +2,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using TuXinh.SharedKernel.Auth;
 using TuXinh.SharedKernel.Http;
 
 namespace TuXinh.Api.Hosting;
@@ -39,7 +40,7 @@ internal static class SecurityExtensions
         builder.Services.AddCors(o => o.AddPolicy(CorsPolicy, p => p
             .WithOrigins(config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-            .WithHeaders("Content-Type", "Authorization", "X-Requested-With")
+            .WithHeaders("Content-Type", "Authorization", AuthConstants.CsrfHeader)
             .AllowCredentials()
             .SetPreflightMaxAge(TimeSpan.FromHours(1))));
 
@@ -74,6 +75,26 @@ internal static class SecurityExtensions
                     PermitLimit = 60,
                     Window = TimeSpan.FromMinutes(1),
                 }));
+
+            o.AddPolicy(RateLimitPolicies.Login, http =>
+                RateLimitPartition.GetSlidingWindowLimiter(ClientKey(http), _ => new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = 30,
+                    Window = TimeSpan.FromMinutes(1),
+                    SegmentsPerWindow = 6,
+                }));
+
+            // Người đã đăng nhập đếm theo tài khoản (không bị người lạ dùng chung IP 4G làm hết lượt),
+            // khách đếm theo IP. Bot muốn cào số phải tạo nhiều tài khoản → dễ phát hiện.
+            o.AddPolicy(RateLimitPolicies.Contact, http =>
+                RateLimitPartition.GetSlidingWindowLimiter(
+                    http.User.UserId() is { } userId ? $"u:{userId}" : $"ip:{ClientKey(http)}",
+                    _ => new SlidingWindowRateLimiterOptions
+                    {
+                        PermitLimit = 30,
+                        Window = TimeSpan.FromMinutes(1),
+                        SegmentsPerWindow = 6,
+                    }));
 
             o.AddPolicy(RateLimitPolicies.Sensitive, http =>
                 RateLimitPartition.GetSlidingWindowLimiter(ClientKey(http), _ => new SlidingWindowRateLimiterOptions
@@ -124,7 +145,33 @@ internal static class SecurityExtensions
         });
 
         app.UseCors(CorsPolicy);
+
+        // Chống CSRF (đăng nhập bằng cookie): request ghi phải có header tự đặt. Trang web lạ muốn gửi header này sang API
+        // phải qua preflight CORS — bị chặn vì không nằm trong Cors:AllowedOrigins; form HTML thì không đặt được header.
+        // App mobile (Authorization: Bearer / X-Auth-Mode: token) không dùng cookie nên không bị ảnh hưởng.
+        app.Use(async (context, next) =>
+        {
+            var request = context.Request;
+            if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && !HttpMethods.IsOptions(request.Method)
+                && (request.Cookies.ContainsKey(AuthConstants.AccessCookie) || request.Cookies.ContainsKey(AuthConstants.RefreshCookie)
+                    || request.Path.StartsWithSegments("/api/v1/auth"))
+                && !request.Headers.ContainsKey(AuthConstants.CsrfHeader)
+                && !request.Headers.ContainsKey("X-Auth-Mode"))
+            {
+                await TypedResults.Problem(
+                    title: "Yêu cầu không hợp lệ. Vui lòng tải lại trang.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    extensions: new Dictionary<string, object?> { ["code"] = "csrf" }).ExecuteAsync(context);
+                return;
+            }
+
+            await next();
+        });
+
+        // Xác thực trước rate limiter: chính sách Contact cần biết người đang đăng nhập để đếm theo tài khoản.
+        app.UseAuthentication();
         app.UseRateLimiter();
+        app.UseAuthorization();
     }
 
     private static string ClientKey(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "unknown";

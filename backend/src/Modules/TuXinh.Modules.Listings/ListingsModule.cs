@@ -13,6 +13,7 @@ using TuXinh.Modules.Listings.Infrastructure;
 using TuXinh.Persistence;
 using TuXinh.Persistence.Jobs;
 using TuXinh.Persistence.Settings;
+using TuXinh.SharedKernel.Auth;
 using TuXinh.SharedKernel.Http;
 using TuXinh.SharedKernel.Modules;
 
@@ -73,15 +74,15 @@ public sealed class ListingsModule : IModule
             .RequireRateLimiting(RateLimitPolicies.Events);
 
         // SĐT người bán KHÔNG nằm trong GET /listings/{seq} (dữ liệu đó được cache công khai + ISR) mà lấy riêng ở đây:
-        // không cache, giới hạn tần suất chặt, ghi log — chống bot cào số. POST để proxy/CDN không bao giờ cache.
+        // không cache, giới hạn tần suất (30/phút theo tài khoản hoặc IP), ghi log — chống bot cào số. POST để proxy/CDN không bao giờ cache.
         listings.MapPost("/{seq:long}/contact", async Task<IResult> (
                 long seq, HttpContext http, ListingQueries queries, IAppSettings settings, ILogger<ListingsModule> logger, CancellationToken ct) =>
             {
                 http.Response.Headers.CacheControl = "no-store";
 
-                // Giai đoạn 2 bắt buộc đăng nhập: admin bật contact.require_login = true (mục 5.3). Khi chưa có đăng nhập (trước mốc 3)
-                // mà lỡ bật, mọi người đều nhận 401 → trang chi tiết chuyển sang trang đăng nhập.
-                var userId = http.User.Identity?.IsAuthenticated == true ? http.User.FindFirst("sub")?.Value : null;
+                // Giai đoạn 2 bắt buộc đăng nhập: admin bật contact.require_login = true (mục 5.3) → khách nhận 401,
+                // trang chi tiết chuyển sang trang đăng nhập rồi quay lại.
+                var userId = http.User.UserId()?.ToString();
                 if (await settings.GetAsync(SettingKeys.ContactRequireLogin, false, ct) && userId is null)
                 {
                     return TypedResults.Problem(
@@ -102,8 +103,20 @@ public sealed class ListingsModule : IModule
             })
             .WithName("RevealListingContact")
             .WithSummary("Lấy SĐT/Zalo người bán. Bắt đăng nhập hay không theo cấu hình contact.require_login.")
-            .RequireRateLimiting(RateLimitPolicies.Sensitive);
+            .RequireRateLimiting(RateLimitPolicies.Contact);
+
+        MapSellers(api);
     }
+
+    private static void MapSellers(IEndpointRouteBuilder api) =>
+        api.MapGet("/sellers/{username}", async Task<IResult> (string username, ListingQueries queries, CancellationToken ct) =>
+                username.Length <= 40 && await queries.GetSellerAsync(username.ToLowerInvariant(), ct) is { } seller
+                    ? TypedResults.Ok(seller)
+                    : TypedResults.NotFound())
+            .WithTags("Sellers")
+            .WithName("GetSeller")
+            .WithSummary("Trang người bán: thông tin công khai. Danh sách tin: GET /listings?seller={username}.")
+            .WithPublicCache(60);
 
     private sealed class ListingsJobs : IRecurringJobsRegistration
     {

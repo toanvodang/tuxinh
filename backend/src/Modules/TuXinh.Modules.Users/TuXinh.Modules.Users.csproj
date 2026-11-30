@@ -2,6 +2,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\TuXinh.SharedKernel\TuXinh.SharedKernel.csproj" />
     <ProjectReference Include="..\..\TuXinh.Persistence\TuXinh.Persistence.csproj" />
+    <!-- Kiểm tra mã tỉnh trong hồ sơ người bán (chỉ dùng Catalog.Contracts). -->
+    <ProjectReference Include="..\TuXinh.Modules.Catalog\TuXinh.Modules.Catalog.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />

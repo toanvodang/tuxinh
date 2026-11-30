@@ -44,6 +44,19 @@ services:
       Database__SeedDemoData: "true"
       Storage__PublicBaseUrl: ${IMAGE_BASE_URL:-}
       Cors__AllowedOrigins__0: https://staging.${DOMAIN}
+      # Đăng nhập (mốc 3). Web staging.<DOMAIN> và API api-staging.<DOMAIN> cùng tên miền gốc → cookie SameSite=Lax dùng được.
+      Auth__Jwt__SigningKey: ${JWT_SIGNING_KEY:?Thiếu JWT_SIGNING_KEY trong .env}
+      Auth__WebBaseUrl: https://staging.${DOMAIN}
+      Auth__ApiBaseUrl: https://api-staging.${DOMAIN}
+      Auth__Facebook__AppId: ${FACEBOOK_APP_ID:-}
+      Auth__Facebook__AppSecret: ${FACEBOOK_APP_SECRET:-}
+      Auth__Zalo__AppId: ${ZALO_APP_ID:-}
+      Auth__Zalo__AppSecret: ${ZALO_APP_SECRET:-}
+      Email__Host: ${SMTP_HOST:-}
+      Email__Port: ${SMTP_PORT:-587}
+      Email__Username: ${SMTP_USERNAME:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__FromAddress: ${SMTP_FROM:-}
       # Caddy nằm trong mạng Docker (dải 172.16.0.0/12): tin header X-Forwarded-For từ nó.
       ReverseProxy__KnownNetworks__0: 172.16.0.0/12
       Sentry__Dsn: ${SENTRY_DSN:-}
