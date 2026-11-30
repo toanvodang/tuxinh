@@ -3,9 +3,11 @@ using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TuXinh.Persistence.Email;
 using TuXinh.Persistence.Jobs;
 using TuXinh.Persistence.Outbox;
 using TuXinh.Persistence.Settings;
+using TuXinh.SharedKernel.Email;
 
 namespace TuXinh.Persistence;
 
@@ -43,6 +45,10 @@ public static class PersistenceServiceCollectionExtensions
                 SchemaName = "hangfire",
                 PrepareSchemaIfNecessary = true,
             }));
+
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
+        services.AddScoped<IEmailQueue, HangfireEmailQueue>();
+        services.AddScoped<SendEmailJob>();
 
         services.AddScoped<OutboxDispatcher>();
         services.AddScoped<IAppSettings, AppSettings>();

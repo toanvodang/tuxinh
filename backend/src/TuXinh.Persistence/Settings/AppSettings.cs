@@ -81,6 +81,14 @@ public static class SettingKeys
     /// Giai đoạn 2: admin bật true — không cần sửa code, trang chi tiết không phải dựng lại (SĐT không nằm trong HTML).
     /// </summary>
     public const string ContactRequireLogin = "contact.require_login";
+
+    /// <summary>
+    /// Phiên bản hiện hành của Điều khoản sử dụng / Quy chế hoạt động / đồng ý xử lý dữ liệu cá nhân (mục 6.7).
+    /// Admin tăng phiên bản khi văn bản đổi → người dùng phải đồng ý lại ở lần đăng nhập kế tiếp trước khi đăng tin mới.
+    /// </summary>
+    public const string LegalTermsVersion = "legal.terms_version";
+    public const string LegalRulesVersion = "legal.rules_version";
+    public const string LegalPrivacyVersion = "legal.privacy_version";
 }
 
 public sealed record DailyLimitSetting(int Basic, int PhoneVerified);
@@ -107,6 +115,9 @@ internal sealed class PlatformSeeder(TimeProvider clock) : IDataSeeder
             [SettingKeys.HotWeights] = """{"view":1,"favorite":3,"contact":5}""",
             [SettingKeys.HotMaxPerSeller] = "2",
             [SettingKeys.ContactRequireLogin] = "false",
+            [SettingKeys.LegalTermsVersion] = "\"1\"",
+            [SettingKeys.LegalRulesVersion] = "\"1\"",
+            [SettingKeys.LegalPrivacyVersion] = "\"1\"",
         };
 
         var existing = await db.Set<AppSetting>().Select(s => s.Key).ToListAsync(ct);

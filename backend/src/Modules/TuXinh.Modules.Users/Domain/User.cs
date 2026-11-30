@@ -10,36 +10,45 @@ public enum UserStatus
 }
 
 /// <summary>
-/// Tài khoản người dùng. Mốc 1 chỉ cần phần hồ sơ công khai của người bán;
-/// mật khẩu, đăng nhập mạng xã hội, phiên đăng nhập, bằng chứng đồng ý... thêm ở mốc 3.
+/// Tài khoản người dùng. Đăng nhập bằng email + mật khẩu và/hoặc Facebook, Zalo (<see cref="UserLogin"/>):
+/// nhiều cách đăng nhập cùng vào một tài khoản (mục 6.1).
 /// </summary>
 public sealed class User : Entity
 {
+    public const int MaxFailedLogins = 5;
+    public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
     private User() { }
 
-    public User(string email, string displayName, string username, DateTimeOffset createdAt)
+    public User(string? email, string displayName, string username, DateTimeOffset createdAt)
     {
-        Email = email;
-        EmailNormalized = email.Trim().ToUpperInvariant();
+        SetEmail(email);
         DisplayName = displayName;
         Username = username;
         CreatedAt = createdAt;
         Status = UserStatus.Active;
     }
 
-    public string Email { get; private set; } = string.Empty;
-    public string EmailNormalized { get; private set; } = string.Empty;
+    /// <summary>Null khi đăng ký bằng Zalo/Facebook mà không chia sẻ email.</summary>
+    public string? Email { get; private set; }
+    public string? EmailNormalized { get; private set; }
     public DateTimeOffset? EmailVerifiedAt { get; set; }
+
+    /// <summary>PBKDF2 (PasswordHasher của ASP.NET Core). Null: tài khoản chỉ đăng nhập bằng mạng xã hội.</summary>
+    public string? PasswordHash { get; set; }
+
+    public int FailedLoginCount { get; private set; }
+    public DateTimeOffset? LockoutUntil { get; private set; }
 
     public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>Dùng trong URL trang người bán: /shop/{username}.</summary>
-    public string Username { get; private set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
 
     public string? AvatarUrl { get; set; }
     public string? Bio { get; set; }
 
-    /// <summary>Chỉ trả cho người mua đã đăng nhập, qua endpoint riêng có ghi log (mục 5.3).</summary>
+    /// <summary>Không bao giờ nằm trong dữ liệu trang công khai; chỉ trả qua endpoint "xem số" có giới hạn + ghi log (mục 5.3).</summary>
     public string? Phone { get; set; }
 
     public DateTimeOffset? PhoneVerifiedAt { get; set; }
@@ -47,9 +56,260 @@ public sealed class User : Entity
     public bool ShowPhone { get; set; } = true;
     public string? ProvinceCode { get; set; }
 
+    /// <summary>Loại email thông báo muốn nhận (mục 6.2, 6.5). Mặc định bật hết; email gộp theo ngày ở mốc 6.</summary>
+    public bool EmailOnFollowedSeller { get; set; } = true;
+    public bool EmailOnFavoriteChange { get; set; } = true;
+    public bool EmailOnSavedSearch { get; set; } = true;
+    public bool EmailOnListingStatus { get; set; } = true;
+
     /// <summary>Huy hiệu "Shop sáng lập" do admin cấp tay (mục 6.4).</summary>
     public bool IsFoundingSeller { get; set; }
 
     public UserStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+
+    public bool IsLockedOut(DateTimeOffset now) => LockoutUntil is { } until && until > now;
+
+    public void SetEmail(string? email)
+    {
+        Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+        EmailNormalized = NormalizeEmail(Email);
+        EmailVerifiedAt = null;
+    }
+
+    public static string? NormalizeEmail(string? email) =>
+        string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToUpperInvariant();
+
+    /// <summary>Sai mật khẩu 5 lần liên tiếp → khoá tạm 15 phút (mục 6.1). Trả true nếu lần này làm tài khoản bị khoá.</summary>
+    public bool RegisterFailedLogin(DateTimeOffset now)
+    {
+        FailedLoginCount++;
+        if (FailedLoginCount < MaxFailedLogins)
+        {
+            return false;
+        }
+
+        FailedLoginCount = 0;
+        LockoutUntil = now + LockoutDuration;
+        return true;
+    }
+
+    public void RegisterSuccessfulLogin()
+    {
+        FailedLoginCount = 0;
+        LockoutUntil = null;
+    }
+}
+
+/// <summary>Một cách đăng nhập bằng mạng xã hội gắn vào tài khoản: (facebook, id người dùng Facebook).</summary>
+public sealed class UserLogin
+{
+    private UserLogin() { }
+
+    public UserLogin(Guid userId, string provider, string providerKey, string? providerName, DateTimeOffset now)
+    {
+        UserId = userId;
+        Provider = provider;
+        ProviderKey = providerKey;
+        ProviderName = providerName is { Length: > 100 } ? providerName[..100] : providerName;
+        CreatedAt = now;
+    }
+
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+    public Guid UserId { get; private set; }
+
+    /// <summary>"facebook" | "zalo".</summary>
+    public string Provider { get; private set; } = string.Empty;
+
+    public string ProviderKey { get; private set; } = string.Empty;
+
+    /// <summary>Tên trên mạng xã hội, chỉ để người dùng nhận ra tài khoản đã liên kết.</summary>
+    public string? ProviderName { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+}
+
+/// <summary>
+/// Một phiên đăng nhập (một trình duyệt / thiết bị). Refresh token xoay vòng: mỗi lần dùng đổi token mới, chỉ lưu hash.
+/// Token cũ bị dùng lại sau thời gian ân hạn = dấu hiệu bị đánh cắp → thu hồi cả phiên.
+/// Người dùng xem danh sách phiên và đăng xuất từ xa (mục 6.8).
+/// </summary>
+public sealed class UserSession
+{
+    /// <summary>Hai tab cùng lúc làm mới token bằng cùng một cookie cũ: cho qua trong khoảng này thay vì coi là bị đánh cắp.</summary>
+    public static readonly TimeSpan ReuseGrace = TimeSpan.FromSeconds(30);
+
+    private UserSession() { }
+
+    public UserSession(Guid userId, string method, string tokenHash, DateTimeOffset now, TimeSpan lifetime, string? ip, string? userAgent)
+    {
+        UserId = userId;
+        Method = method;
+        TokenHash = tokenHash;
+        CreatedAt = now;
+        LastSeenAt = now;
+        ExpiresAt = now + lifetime;
+        Ip = ip;
+        UserAgent = userAgent is { Length: > 300 } ? userAgent[..300] : userAgent;
+    }
+
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+    public Guid UserId { get; private set; }
+
+    /// <summary>"password" | "facebook" | "zalo".</summary>
+    public string Method { get; private set; } = string.Empty;
+
+    public string TokenHash { get; private set; } = string.Empty;
+    public string? PreviousTokenHash { get; private set; }
+    public DateTimeOffset? RotatedAt { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset LastSeenAt { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
+    public DateTimeOffset? RevokedAt { get; private set; }
+    public string? Ip { get; private set; }
+    public string? UserAgent { get; private set; }
+
+    public bool IsActive(DateTimeOffset now) => RevokedAt is null && ExpiresAt > now;
+
+    /// <summary>Hạn trượt: mỗi lần làm mới gia hạn thêm <paramref name="lifetime"/>.</summary>
+    public void Rotate(string newTokenHash, DateTimeOffset now, TimeSpan lifetime, string? ip)
+    {
+        PreviousTokenHash = TokenHash;
+        TokenHash = newTokenHash;
+        RotatedAt = now;
+        LastSeenAt = now;
+        ExpiresAt = now + lifetime;
+        Ip = ip;
+    }
+
+    public void Revoke(DateTimeOffset now) => RevokedAt ??= now;
+}
+
+public static class UserTokenPurpose
+{
+    public const string VerifyEmail = "verify_email";
+    public const string ResetPassword = "reset_password";
+
+    /// <summary>Đăng nhập Facebook/Zalo lần đầu: giữ thông tin mạng xã hội trong lúc người dùng tích đồng ý điều khoản.</summary>
+    public const string ExternalSignup = "external_signup";
+}
+
+/// <summary>Token dùng một lần gửi qua email / link (chỉ lưu hash SHA-256).</summary>
+public sealed class UserToken
+{
+    private UserToken() { }
+
+    public UserToken(Guid? userId, string purpose, string tokenHash, DateTimeOffset now, TimeSpan lifetime, string? payload = null)
+    {
+        UserId = userId;
+        Purpose = purpose;
+        TokenHash = tokenHash;
+        CreatedAt = now;
+        ExpiresAt = now + lifetime;
+        Payload = payload;
+    }
+
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+    public Guid? UserId { get; private set; }
+    public string Purpose { get; private set; } = string.Empty;
+    public string TokenHash { get; private set; } = string.Empty;
+
+    /// <summary>JSON tuỳ mục đích (vd thông tin mạng xã hội khi đăng ký lần đầu).</summary>
+    public string? Payload { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
+    public DateTimeOffset? UsedAt { get; private set; }
+
+    public bool IsUsable(DateTimeOffset now) => UsedAt is null && ExpiresAt > now;
+
+    public void MarkUsed(DateTimeOffset now) => UsedAt = now;
+}
+
+public static class LegalDocuments
+{
+    public const string Terms = "terms";
+    public const string Rules = "rules";
+    public const string Privacy = "privacy";
+
+    public static readonly string[] All = [Terms, Rules, Privacy];
+}
+
+/// <summary>
+/// Bằng chứng đồng ý (mục 6.7): tài khoản, văn bản, phiên bản, thời điểm, IP, user agent. Chỉ thêm, không sửa;
+/// rút lại đồng ý = điền <see cref="WithdrawnAt"/>.
+/// </summary>
+public sealed class UserConsent
+{
+    private UserConsent() { }
+
+    public UserConsent(Guid userId, string document, string version, DateTimeOffset now, string? ip, string? userAgent)
+    {
+        UserId = userId;
+        Document = document;
+        Version = version;
+        AcceptedAt = now;
+        Ip = ip;
+        UserAgent = userAgent is { Length: > 300 } ? userAgent[..300] : userAgent;
+    }
+
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+    public Guid UserId { get; private set; }
+    public string Document { get; private set; } = string.Empty;
+    public string Version { get; private set; } = string.Empty;
+    public DateTimeOffset AcceptedAt { get; private set; }
+    public DateTimeOffset? WithdrawnAt { get; set; }
+    public string? Ip { get; private set; }
+    public string? UserAgent { get; private set; }
+}
+
+/// <summary>Lưu vết tài khoản (mục 6.8): đăng nhập, đổi thông tin (trường, cũ → mới), đổi mật khẩu, liên kết...</summary>
+public sealed class UserAuditEntry
+{
+    private UserAuditEntry() { }
+
+    public UserAuditEntry(Guid userId, string action, DateTimeOffset now, string? ip, string? userAgent,
+        string? field = null, string? oldValue = null, string? newValue = null)
+    {
+        UserId = userId;
+        Action = action;
+        At = now;
+        Ip = ip;
+        UserAgent = userAgent is { Length: > 300 } ? userAgent[..300] : userAgent;
+        Field = field;
+        OldValue = Truncate(oldValue);
+        NewValue = Truncate(newValue);
+    }
+
+    public long Id { get; private set; }
+    public Guid UserId { get; private set; }
+    public string Action { get; private set; } = string.Empty;
+    public string? Field { get; private set; }
+    public string? OldValue { get; private set; }
+    public string? NewValue { get; private set; }
+    public DateTimeOffset At { get; private set; }
+    public string? Ip { get; private set; }
+    public string? UserAgent { get; private set; }
+
+    private static string? Truncate(string? value) => value is { Length: > 500 } ? value[..500] : value;
+}
+
+public static class AuditActions
+{
+    public const string Register = "register";
+    public const string LoginSuccess = "login.success";
+    public const string LoginFailed = "login.failed";
+    public const string LoginLocked = "login.locked";
+    public const string Logout = "logout";
+    public const string SessionRevoked = "session.revoked";
+    public const string TokenReuse = "session.token_reuse";
+    public const string ProfileChanged = "profile.changed";
+    public const string SettingsChanged = "settings.changed";
+    public const string PasswordChanged = "password.changed";
+    public const string PasswordReset = "password.reset";
+    public const string EmailVerified = "email.verified";
+    public const string LoginLinked = "login.linked";
+    public const string LoginUnlinked = "login.unlinked";
+    public const string ConsentAccepted = "consent.accepted";
 }
