@@ -53,6 +53,11 @@ export function AccountButton({ variant }: { variant: "header" | "drawer" }) {
           <li>
             <Link href={`/shop/${me.username}`}>Trang shop của tôi</Link>
           </li>
+          {me.adminRole && (
+            <li>
+              <Link href="/quan-tri">Quản trị</Link>
+            </li>
+          )}
           <li>
             <button type="button" className="drawer-link" onClick={signOut}>
               Đăng xuất
@@ -85,6 +90,11 @@ export function AccountButton({ variant }: { variant: "header" | "drawer" }) {
           <Link href={`/shop/${me.username}`} onClick={closeMenu}>
             Trang shop của tôi
           </Link>
+          {me.adminRole && (
+            <Link href="/quan-tri" onClick={closeMenu}>
+              Quản trị
+            </Link>
+          )}
           <button type="button" onClick={signOut}>
             Đăng xuất
           </button>

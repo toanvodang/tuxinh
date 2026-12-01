@@ -208,22 +208,37 @@ internal static class EmailTemplates
         link,
         "Nếu không phải bạn yêu cầu, hãy bỏ qua email này — mật khẩu hiện tại vẫn giữ nguyên.");
 
-    private static (string, string, string) Build(string subject, string name, string intro, string button, string link, string footer)
+    /// <summary>Thông báo chung (tin được duyệt/từ chối, kết quả báo cáo, khoá tài khoản). Nội dung chữ thuần, xuống dòng giữ nguyên.</summary>
+    public static (string Subject, string Html, string Text) Notice(string displayName, string subject, string message, string? link, bool canUnsubscribe)
+    {
+        var html = WebUtility.HtmlEncode(message).Replace("\n", "<br>", StringComparison.Ordinal);
+        var footer = canUnsubscribe
+            ? "Bạn nhận email này vì đang bật thông báo trạng thái tin. Tắt trong Tài khoản → Cài đặt thông báo."
+            : "Đây là email thông báo về tài khoản của bạn.";
+        return Build(subject, displayName, html, "Mở Tủ Xinh", link, footer, message);
+    }
+
+    private static (string, string, string) Build(string subject, string name, string intro, string button, string? link, string footer, string? textIntro = null)
     {
         var n = WebUtility.HtmlEncode(name);
-        var l = WebUtility.HtmlEncode(link);
+        var l = WebUtility.HtmlEncode(link ?? string.Empty);
+        var buttonHtml = link is null ? string.Empty
+            : $"""
+                <p style="margin:24px 0"><a href="{l}" style="background:#d63369;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:700">{button}</a></p>
+                <p style="font-size:13px;color:#6b5a63">Nếu nút không bấm được, mở link sau:<br><a href="{l}" style="color:#d63369;word-break:break-all">{l}</a></p>
+                """;
         var html = $"""
             <!doctype html><html lang="vi"><body style="margin:0;padding:24px;background:#faf6f8;font-family:Arial,sans-serif;color:#2a1a22">
             <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:28px">
             <p style="font-size:22px;font-weight:700;color:#d63369;margin:0 0 16px">Tủ Xinh</p>
             <p>Chào {n},</p>
             <p>{intro}</p>
-            <p style="margin:24px 0"><a href="{l}" style="background:#d63369;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:700">{button}</a></p>
-            <p style="font-size:13px;color:#6b5a63">Nếu nút không bấm được, mở link sau:<br><a href="{l}" style="color:#d63369;word-break:break-all">{l}</a></p>
+            {buttonHtml}
             <p style="font-size:13px;color:#6b5a63">{footer}</p>
             </div></body></html>
             """;
-        var text = $"Chào {name},\n\n{intro}\n\n{button}: {link}\n\n{footer}\n\nTủ Xinh";
+        var linkText = link is null ? string.Empty : $"{button}: {link}\n\n";
+        var text = $"Chào {name},\n\n{textIntro ?? intro}\n\n{linkText}{footer}\n\nTủ Xinh";
         return (subject, html, text);
     }
 }

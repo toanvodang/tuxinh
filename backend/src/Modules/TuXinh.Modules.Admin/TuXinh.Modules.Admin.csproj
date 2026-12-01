@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\TuXinh.SharedKernel\TuXinh.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\TuXinh.Persistence\TuXinh.Persistence.csproj" />
+    <!-- Tên người thao tác trong nhật ký (chỉ dùng Users.Contracts). -->
+    <ProjectReference Include="..\TuXinh.Modules.Users\TuXinh.Modules.Users.csproj" />
+  </ItemGroup>
+</Project>

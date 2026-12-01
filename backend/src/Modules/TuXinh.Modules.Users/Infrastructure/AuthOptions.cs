@@ -16,6 +16,12 @@ public sealed class AuthOptions
     /// <summary>Địa chỉ công khai của API: dựng redirect_uri khai báo với Facebook/Zalo. Trống = lấy theo request.</summary>
     public string? ApiBaseUrl { get; set; }
 
+    /// <summary>
+    /// Email được tự cấp vai trò quản trị viên lúc khởi động khi hệ thống CHƯA có quản trị viên nào (lần cài đặt đầu tiên).
+    /// Tài khoản phải tồn tại và đã xác thực email. Biến môi trường: Auth__BootstrapAdminEmails__0=...
+    /// </summary>
+    public string[] BootstrapAdminEmails { get; set; } = [];
+
     public OAuthAppOptions Facebook { get; set; } = new();
     public OAuthAppOptions Zalo { get; set; } = new();
 }

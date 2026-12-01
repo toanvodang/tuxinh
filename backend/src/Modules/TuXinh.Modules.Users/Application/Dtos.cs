@@ -67,7 +67,9 @@ public sealed record MeDto(
     IReadOnlyList<LinkedLoginDto> Logins,
     EmailPrefsDto EmailPrefs,
     IReadOnlyList<PendingConsentDto> PendingConsents,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? AdminRole,
+    bool TwoFactorEnabled);
 
 /// <param name="AccessToken">Chỉ trả khi request có header X-Auth-Mode: token (app mobile). Web nhận qua cookie HttpOnly.</param>
 public sealed record AuthResponse(MeDto User, string? AccessToken = null, string? RefreshToken = null, DateTimeOffset? AccessTokenExpiresAt = null);

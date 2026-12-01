@@ -131,7 +131,83 @@ internal static class MeEndpoints
 
         me.MapPost("/consents", (AcceptConsentsRequest body, HttpContext http, MeService s, CancellationToken ct) => s.AcceptConsentsAsync(Id(http), body, ct))
             .WithName("AcceptConsents");
+
+        // Xác thực 2 lớp (bắt buộc với tài khoản quản trị, mục 7.1).
+        var mfa = me.MapGroup("/2fa").WithTags("Two-factor");
+
+        mfa.MapGet("/", async (HttpContext http, TwoFactorService s, CancellationToken ct) =>
+                TypedResults.Ok(await s.GetStatusAsync(Id(http), http.User.SessionId(), ct)))
+            .WithName("GetTwoFactorStatus");
+
+        mfa.MapPost("/setup", (HttpContext http, TwoFactorService s, CancellationToken ct) => s.SetupAsync(Id(http), ct))
+            .WithName("BeginTwoFactorSetup")
+            .RequireRateLimiting(RateLimitPolicies.Sensitive);
+
+        mfa.MapPost("/enable", (EnableTwoFactorRequest body, HttpContext http, TwoFactorService s, CancellationToken ct) =>
+                s.EnableAsync(Id(http), http.User.SessionId()!.Value, body, ct))
+            .WithName("EnableTwoFactor")
+            .RequireRateLimiting(RateLimitPolicies.Sensitive);
+
+        mfa.MapPost("/verify", (VerifyTwoFactorRequest body, HttpContext http, TwoFactorService s, CancellationToken ct) =>
+                s.VerifyAsync(Id(http), http.User.SessionId()!.Value, body, ct))
+            .WithName("VerifyTwoFactor")
+            .RequireRateLimiting(RateLimitPolicies.Sensitive);
+
+        mfa.MapPost("/recovery-codes", (HttpContext http, TwoFactorService s, CancellationToken ct) =>
+                s.RegenerateRecoveryCodesAsync(Id(http), http.User.SessionId()!.Value, ct))
+            .WithName("RegenerateRecoveryCodes")
+            .RequireRateLimiting(RateLimitPolicies.Sensitive);
     }
 
     private static Guid Id(HttpContext http) => http.User.UserId()!.Value;
+}
+
+/// <summary>/api/v1/admin/users: quản lý người dùng (mục 7.2). Kiểm duyệt viên: xem, khoá tạm thời, huy hiệu; quản trị viên: thêm vai trò, 2FA.</summary>
+internal static class AdminUsersEndpoints
+{
+    public static void Map(IEndpointRouteBuilder api)
+    {
+        var users = api.MapGroup("/admin/users").WithTags("Admin: users")
+            .RequireAuthorization(AdminPolicies.Moderation)
+            .AddEndpointFilter(async (ctx, next) =>
+            {
+                ctx.HttpContext.Response.Headers.CacheControl = "no-store";
+                return await next(ctx);
+            });
+
+        users.MapGet("/", async (string? q, string? status, string? role, int? page, AdminUsersService s, CancellationToken ct) =>
+                TypedResults.Ok(await s.SearchAsync(q, status, role, page ?? 1, ct)))
+            .WithName("AdminSearchUsers")
+            .WithSummary("Tìm theo email (có @), SĐT (chỉ số), tên đăng nhập hoặc tên hiển thị. status: active|locked; role: any|admin|moderator|editor.");
+
+        users.MapGet("/{id:guid}", async Task<IResult> (Guid id, AdminUsersService s, CancellationToken ct) =>
+                await s.GetAsync(id, ct) is { } detail ? TypedResults.Ok(detail) : TypedResults.NotFound())
+            .WithName("AdminGetUser");
+
+        users.MapPost("/{id:guid}/lock", async (Guid id, LockUserRequest body, HttpContext http, AdminUsersService s,
+                    Infrastructure.AdminAccess access, CancellationToken ct) =>
+                await s.LockAsync(Id(http), await RoleAsync(http, access, ct), id, body, ct))
+            .WithName("AdminLockUser");
+
+        users.MapPost("/{id:guid}/unlock", (Guid id, AdminUsersService s, CancellationToken ct) => s.UnlockAsync(id, ct))
+            .WithName("AdminUnlockUser");
+
+        users.MapPut("/{id:guid}/badges", (Guid id, SetBadgesRequest body, AdminUsersService s, CancellationToken ct) => s.SetBadgesAsync(id, body, ct))
+            .WithName("AdminSetUserBadges");
+
+        users.MapPut("/{id:guid}/role", (Guid id, SetRoleRequest body, HttpContext http, AdminUsersService s, CancellationToken ct) =>
+                s.SetRoleAsync(Id(http), id, body, ct))
+            .WithName("AdminSetUserRole")
+            .RequireAuthorization(AdminPolicies.System);
+
+        users.MapPost("/{id:guid}/reset-2fa", (Guid id, HttpContext http, AdminUsersService s, CancellationToken ct) =>
+                s.ResetTwoFactorAsync(Id(http), id, ct))
+            .WithName("AdminResetUserTwoFactor")
+            .RequireAuthorization(AdminPolicies.System);
+    }
+
+    private static Guid Id(HttpContext http) => http.User.UserId()!.Value;
+
+    private static async Task<string> RoleAsync(HttpContext http, Infrastructure.AdminAccess access, CancellationToken ct) =>
+        (await access.GetAsync(Id(http), http.User.SessionId()!.Value, ct))?.Role ?? string.Empty;
 }

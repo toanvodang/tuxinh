@@ -28,6 +28,15 @@ internal sealed class AppSettingConfiguration : IEntityTypeConfiguration<AppSett
 public interface IAppSettings
 {
     Task<T> GetAsync<T>(string key, T fallback, CancellationToken ct = default);
+
+    /// <summary>
+    /// Ghi giá trị (JSON) vào DbContext — lưu cùng SaveChanges của thao tác gọi, rồi gọi <see cref="InvalidateAsync"/>.
+    /// Trả giá trị cũ (JSON thô) để ghi nhật ký.
+    /// </summary>
+    Task<string?> SetAsync<T>(string key, T value, Guid? updatedBy, CancellationToken ct = default);
+
+    /// <summary>Xoá cache cấu hình (sau khi SaveChanges).</summary>
+    Task InvalidateAsync(CancellationToken ct = default);
 }
 
 internal sealed class AppSettings(AppDbContext db, HybridCache cache) : IAppSettings
@@ -39,6 +48,27 @@ internal sealed class AppSettings(AppDbContext db, HybridCache cache) : IAppSett
         Expiration = TimeSpan.FromMinutes(2),
         LocalCacheExpiration = TimeSpan.FromSeconds(60),
     };
+
+    public async Task<string?> SetAsync<T>(string key, T value, Guid? updatedBy, CancellationToken ct = default)
+    {
+        var json = JsonSerializer.Serialize(value, Json);
+        var row = await db.Set<AppSetting>().FirstOrDefaultAsync(s => s.Key == key, ct);
+        var old = row?.Value;
+        if (row is null)
+        {
+            db.Add(new AppSetting { Key = key, Value = json, UpdatedAt = DateTimeOffset.UtcNow, UpdatedBy = updatedBy });
+        }
+        else
+        {
+            row.Value = json;
+            row.UpdatedAt = DateTimeOffset.UtcNow;
+            row.UpdatedBy = updatedBy;
+        }
+
+        return old;
+    }
+
+    public async Task InvalidateAsync(CancellationToken ct = default) => await cache.RemoveByTagAsync(CacheTag, ct);
 
     public async Task<T> GetAsync<T>(string key, T fallback, CancellationToken ct = default)
     {
@@ -98,7 +128,28 @@ public static class SettingKeys
 
     /// <summary>Phiên bản lời cam kết khi đăng tin (mục 4.5). Đổi nội dung cam kết → tăng phiên bản.</summary>
     public const string ListingCommitmentVersion = "listing.commitment_version";
+
+    /// <summary>Quy tắc chuyển sang duyệt tay ở chế độ "hybrid" (mục 7.3), admin bật/tắt từng quy tắc.</summary>
+    public const string ModerationRules = "moderation.rules";
+
+    /// <summary>Lý do từ chối / gỡ tin mẫu (mục 7.3, 7.4): [{code, text}].</summary>
+    public const string RejectReasons = "moderation.reject_reasons";
+
+    /// <summary>Xác thực 2 lớp của tài khoản quản trị có hiệu lực bao nhiêu giờ trong một phiên đăng nhập.</summary>
+    public const string AdminMfaHours = "admin.mfa_hours";
 }
+
+/// <param name="NewAccountFirstListings">N tin đầu tiên của tài khoản mới phải duyệt tay; 0 = tắt.</param>
+/// <param name="AbnormalPriceFactor">Giá thấp hơn trung vị danh mục / hệ số, hoặc cao hơn trung vị × hệ số → duyệt tay.</param>
+public sealed record ModerationRulesSetting(
+    bool BannedKeywords = true,
+    int NewAccountFirstListings = 3,
+    bool ContactInDescription = true,
+    bool AbnormalPrice = true,
+    decimal AbnormalPriceFactor = 5,
+    bool ReportedAccount = true);
+
+public sealed record ReasonTemplate(string Code, string Text);
 
 public sealed record DailyLimitSetting(int Basic, int PhoneVerified);
 
@@ -130,6 +181,20 @@ internal sealed class PlatformSeeder(TimeProvider clock) : IDataSeeder
             [SettingKeys.MinVerificationToPost] = "\"email\"",
             [SettingKeys.Watermark] = "false",
             [SettingKeys.ListingCommitmentVersion] = "\"1\"",
+            [SettingKeys.ModerationRules] =
+                """{"bannedKeywords":true,"newAccountFirstListings":3,"contactInDescription":true,"abnormalPrice":true,"abnormalPriceFactor":5,"reportedAccount":true}""",
+            [SettingKeys.RejectReasons] = """
+                [{"code":"fake","text":"Hàng giả, hàng nhái thương hiệu"},
+                 {"code":"banned_item","text":"Hàng cấm đăng (đồ lót đã qua sử dụng, hàng không rõ nguồn gốc…)"},
+                 {"code":"wrong_category","text":"Sai danh mục, vui lòng chọn lại danh mục phù hợp"},
+                 {"code":"bad_images","text":"Ảnh không rõ, không phải ảnh thật của sản phẩm hoặc lấy từ nơi khác"},
+                 {"code":"contact_in_text","text":"Không ghi số điện thoại, link ngoài trong tiêu đề/mô tả — người mua liên hệ qua nút Gọi/Zalo"},
+                 {"code":"duplicate","text":"Tin trùng lặp — hãy dùng nút Làm mới cho tin cũ"},
+                 {"code":"misleading","text":"Nội dung, giá không đúng thực tế hoặc gây hiểu nhầm"},
+                 {"code":"offensive","text":"Nội dung phản cảm"},
+                 {"code":"scam","text":"Dấu hiệu lừa đảo"}]
+                """,
+            [SettingKeys.AdminMfaHours] = "12",
         };
 
         var existing = await db.Set<AppSetting>().Select(s => s.Key).ToListAsync(ct);

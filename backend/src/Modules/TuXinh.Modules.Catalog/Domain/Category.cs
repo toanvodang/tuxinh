@@ -34,6 +34,15 @@ public sealed class Category : Entity
     public int SortOrder { get; private set; }
     public bool IsActive { get; private set; }
     public bool IsFeatured { get; set; }
+
+    /// <summary>Sửa trong trang quản trị. Slug không đổi: URL danh mục đã được Google lập chỉ mục.</summary>
+    public void Edit(string name, int sortOrder, bool isActive, bool isFeatured)
+    {
+        Name = name;
+        SortOrder = sortOrder;
+        IsActive = isActive;
+        IsFeatured = isFeatured;
+    }
 }
 
 public enum AttributeDataType
@@ -77,6 +86,17 @@ public sealed class AttributeDefinition : Entity
 
     public int SortOrder { get; private set; }
     public List<AttributeOption> Options { get; private set; } = [];
+
+    /// <summary>Mã (khoá JSONB trên tin) và kiểu dữ liệu không đổi được: tin cũ đang lưu theo mã này.</summary>
+    public void Edit(string name, string? unit, string? group, bool allowCustomValue, int sortOrder, IEnumerable<AttributeOption> options)
+    {
+        Name = name;
+        Unit = unit;
+        Group = group;
+        AllowCustomValue = allowCustomValue;
+        SortOrder = sortOrder;
+        Options = options.ToList();
+    }
 }
 
 /// <summary>Thuộc tính áp dụng cho một danh mục và mọi danh mục con của nó.</summary>

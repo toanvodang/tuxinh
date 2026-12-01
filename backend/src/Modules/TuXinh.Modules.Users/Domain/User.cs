@@ -1,3 +1,4 @@
+using TuXinh.Modules.Users.Contracts;
 using TuXinh.SharedKernel.Domain;
 
 namespace TuXinh.Modules.Users.Domain;
@@ -67,6 +68,78 @@ public sealed class User : Entity
 
     public UserStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>Khoá bởi quản trị (mục 7.2): hết hạn thì job tự mở. Null + Status Locked = khoá vĩnh viễn.</summary>
+    public DateTimeOffset? LockedUntil { get; private set; }
+
+    public string? LockReason { get; private set; }
+    public DateTimeOffset? LockedAt { get; private set; }
+
+    /// <summary>Vai trò quản trị (<see cref="TuXinh.SharedKernel.Auth.AdminRoles"/>), null = người dùng thường.</summary>
+    public string? AdminRole { get; set; }
+
+    /// <summary>Bí mật TOTP (app Authenticator) đã mã hoá bằng DataProtection. Có giá trị nhưng chưa bật = đang cài đặt.</summary>
+    public string? TotpSecret { get; private set; }
+
+    public DateTimeOffset? TotpEnabledAt { get; private set; }
+
+    /// <summary>Bước thời gian (30 giây) của mã đã dùng gần nhất: mỗi mã chỉ dùng được một lần.</summary>
+    public long TotpLastStep { get; private set; }
+
+    /// <summary>SHA-256 của mã khôi phục chưa dùng (dùng khi mất điện thoại).</summary>
+    public List<string> RecoveryCodeHashes { get; private set; } = [];
+
+    public bool TwoFactorEnabled => TotpEnabledAt is not null;
+
+    /// <summary>Khoá tài khoản (mục 7.2). <paramref name="until"/> null = vĩnh viễn. Tin đang hiển thị được module Listings tạm ẩn.</summary>
+    public void Lock(DateTimeOffset now, DateTimeOffset? until, string reason)
+    {
+        Status = UserStatus.Locked;
+        LockedAt = now;
+        LockedUntil = until;
+        LockReason = reason;
+        Raise(new UserLocked(Id, now));
+    }
+
+    public void Unlock(DateTimeOffset now)
+    {
+        if (Status != UserStatus.Locked)
+        {
+            return;
+        }
+
+        Status = UserStatus.Active;
+        LockedAt = null;
+        LockedUntil = null;
+        LockReason = null;
+        Raise(new UserUnlocked(Id, now));
+    }
+
+    public void BeginTotpSetup(string protectedSecret)
+    {
+        TotpSecret = protectedSecret;
+        TotpEnabledAt = null;
+        TotpLastStep = 0;
+    }
+
+    public void EnableTotp(DateTimeOffset now, long step, IEnumerable<string> recoveryCodeHashes)
+    {
+        TotpEnabledAt = now;
+        TotpLastStep = step;
+        RecoveryCodeHashes = recoveryCodeHashes.ToList();
+    }
+
+    public void MarkTotpUsed(long step) => TotpLastStep = step;
+
+    public bool UseRecoveryCode(string hash) => RecoveryCodeHashes.Remove(hash);
+
+    public void ResetTotp()
+    {
+        TotpSecret = null;
+        TotpEnabledAt = null;
+        TotpLastStep = 0;
+        RecoveryCodeHashes = [];
+    }
 
     public bool IsLockedOut(DateTimeOffset now) => LockoutUntil is { } until && until > now;
 
@@ -170,7 +243,12 @@ public sealed class UserSession
     public string? Ip { get; private set; }
     public string? UserAgent { get; private set; }
 
+    /// <summary>Thời điểm phiên này qua xác thực 2 lớp (mở khoá trang quản trị). Đăng nhập lại = phải nhập mã lại.</summary>
+    public DateTimeOffset? MfaAt { get; private set; }
+
     public bool IsActive(DateTimeOffset now) => RevokedAt is null && ExpiresAt > now;
+
+    public void MarkMfa(DateTimeOffset now) => MfaAt = now;
 
     /// <summary>Hạn trượt: mỗi lần làm mới gia hạn thêm <paramref name="lifetime"/>.</summary>
     public void Rotate(string newTokenHash, DateTimeOffset now, TimeSpan lifetime, string? ip)
@@ -313,4 +391,12 @@ public static class AuditActions
     public const string LoginLinked = "login.linked";
     public const string LoginUnlinked = "login.unlinked";
     public const string ConsentAccepted = "consent.accepted";
+    public const string TwoFactorEnabled = "2fa.enabled";
+    public const string TwoFactorVerified = "2fa.verified";
+    public const string TwoFactorFailed = "2fa.failed";
+    public const string TwoFactorRecoveryUsed = "2fa.recovery_used";
+    public const string TwoFactorReset = "2fa.reset";
+    public const string LockedByAdmin = "account.locked";
+    public const string UnlockedByAdmin = "account.unlocked";
+    public const string RoleChanged = "admin.role_changed";
 }

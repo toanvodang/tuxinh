@@ -17,6 +17,18 @@ public enum ListingStatus
 
     /// <summary>Người bán xoá (xoá mềm): không hiển thị ở đâu, chỉ admin xem trong lịch sử (mục 4.6).</summary>
     Deleted = 9,
+
+    /// <summary>
+    /// Tạm ẩn chờ xử lý (mục 4.7, 7.2): đủ số người báo cáo, hoặc tài khoản người bán đang bị khoá.
+    /// Lý do nằm ở <see cref="Listing.HoldReason"/>; xử lý xong thì hiện lại hoặc gỡ.
+    /// </summary>
+    Suspended = 10,
+}
+
+public static class HoldReasons
+{
+    public const string Reports = "reports";
+    public const string SellerLocked = "seller_locked";
 }
 
 /// <summary>Tin đăng. Trạng thái: Nháp → Chờ duyệt → Đang hiển thị → Đã bán / Đã ẩn / Hết hạn / Bị từ chối / Bị gỡ.</summary>
@@ -75,6 +87,15 @@ public sealed class Listing : Entity
     public string? YoutubeId { get; set; }
     public ListingStatus Status { get; private set; }
     public string? StatusReason { get; private set; }
+
+    /// <summary>Vì sao tin đang <see cref="ListingStatus.Suspended"/> (<see cref="HoldReasons"/>).</summary>
+    public string? HoldReason { get; private set; }
+
+    /// <summary>
+    /// Lý do tin phải duyệt tay (mục 7.3): "manual", "keyword:…", "new_account", "contact_info", "abnormal_price", "reported_account".
+    /// Hiện trong hàng chờ duyệt để kiểm duyệt viên biết cần soi chỗ nào.
+    /// </summary>
+    public List<string> ReviewFlags { get; private set; } = [];
 
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -151,22 +172,87 @@ public sealed class Listing : Entity
         UpdatedAt = now;
     }
 
-    /// <summary>Gửi tin: cần duyệt thì sang "Chờ duyệt", không thì hiển thị ngay.</summary>
-    public void Submit(DateTimeOffset now, int expireDays, bool needsReview)
+    /// <summary>Gửi tin: có lý do phải duyệt tay thì sang "Chờ duyệt", không thì hiển thị ngay.</summary>
+    public void Submit(DateTimeOffset now, int expireDays, IReadOnlyList<string> reviewFlags)
     {
-        if (!needsReview)
+        if (reviewFlags.Count == 0)
         {
             Publish(now, expireDays);
             return;
         }
 
-        if (Status is not (ListingStatus.Draft or ListingStatus.Rejected or ListingStatus.Pending))
+        if (Status is not (ListingStatus.Draft or ListingStatus.Rejected or ListingStatus.Pending or ListingStatus.Active or ListingStatus.Hidden or ListingStatus.Expired))
         {
             throw new InvalidOperationException($"Không thể gửi duyệt tin ở trạng thái {Status}.");
         }
 
         Status = ListingStatus.Pending;
         StatusReason = null;
+        ReviewFlags = [.. reviewFlags];
+        UpdatedAt = now;
+    }
+
+    // ---------------------------------------------------------------- Quản trị (mục 7.3, 7.4)
+
+    /// <summary>Kiểm duyệt viên duyệt tin chờ duyệt → hiển thị.</summary>
+    public void Approve(DateTimeOffset now, int expireDays)
+    {
+        EnsureStatus(ListingStatus.Pending, "Tin không ở trạng thái chờ duyệt.");
+        Publish(now, expireDays);
+    }
+
+    /// <summary>Từ chối tin chờ duyệt; người bán thấy lý do, sửa rồi gửi lại được.</summary>
+    public void Reject(DateTimeOffset now, string reason)
+    {
+        EnsureStatus(ListingStatus.Pending, "Tin không ở trạng thái chờ duyệt.");
+        Status = ListingStatus.Rejected;
+        StatusReason = reason;
+        ReviewFlags = [];
+        UpdatedAt = now;
+    }
+
+    /// <summary>Gỡ tin vi phạm (bắt buộc lý do). Người bán không sửa/gửi lại được tin bị gỡ.</summary>
+    public void Remove(DateTimeOffset now, string reason)
+    {
+        if (Status is ListingStatus.Removed or ListingStatus.Deleted or ListingStatus.Draft)
+        {
+            throw new InvalidOperationException("Tin đã bị gỡ hoặc đã xoá.");
+        }
+
+        Status = ListingStatus.Removed;
+        StatusReason = reason;
+        HoldReason = null;
+        ReviewFlags = [];
+        UpdatedAt = now;
+    }
+
+    /// <summary>Tạm ẩn tin đang hiển thị (đủ ngưỡng báo cáo / người bán bị khoá).</summary>
+    public bool Suspend(DateTimeOffset now, string holdReason)
+    {
+        if (Status != ListingStatus.Active)
+        {
+            return false;
+        }
+
+        Status = ListingStatus.Suspended;
+        HoldReason = holdReason;
+        UpdatedAt = now;
+        return true;
+    }
+
+    /// <summary>
+    /// Hiện lại tin đã tạm ẩn hoặc gỡ nhầm. Hết hạn trong lúc ẩn thì chuyển "Hết hạn" (người bán bấm "Còn hàng").
+    /// </summary>
+    public void Restore(DateTimeOffset now)
+    {
+        if (Status is not (ListingStatus.Suspended or ListingStatus.Removed))
+        {
+            throw new InvalidOperationException("Chỉ khôi phục được tin đang tạm ẩn hoặc đã bị gỡ.");
+        }
+
+        Status = ExpiresAt is { } expires && expires <= now ? ListingStatus.Expired : ListingStatus.Active;
+        StatusReason = null;
+        HoldReason = null;
         UpdatedAt = now;
     }
 
@@ -232,6 +318,7 @@ public sealed class Listing : Entity
 
         Status = ListingStatus.Active;
         StatusReason = null;
+        ReviewFlags = [];
         PublishedAt ??= now;
         BumpedAt = now;
         ExpiresAt = now.AddDays(expireDays);

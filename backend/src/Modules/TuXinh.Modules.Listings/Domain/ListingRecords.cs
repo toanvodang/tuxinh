@@ -139,3 +139,111 @@ public sealed class ListingBump
     public Guid UserId { get; private set; }
     public DateTimeOffset At { get; private set; }
 }
+
+public static class KeywordSeverity
+{
+    /// <summary>Chặn hẳn: tin không gửi được, người bán thấy từ bị chặn.</summary>
+    public const string Block = "block";
+
+    /// <summary>Chỉ cảnh báo: tin vẫn gửi được nhưng chuyển duyệt tay (chế độ kết hợp).</summary>
+    public const string Review = "review";
+}
+
+/// <summary>Từ khoá cấm (mục 7.3). Khớp không dấu, không phân biệt hoa thường, cả kiểu viết tách "h.à.n.g g.i.ả".</summary>
+public sealed class BannedKeyword
+{
+    private BannedKeyword() { }
+
+    public BannedKeyword(string phrase, string normalized, string severity, string? note, Guid createdBy, DateTimeOffset now)
+    {
+        Phrase = phrase;
+        Normalized = normalized;
+        Severity = severity;
+        Note = note;
+        CreatedBy = createdBy;
+        CreatedAt = now;
+    }
+
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+    public string Phrase { get; private set; } = string.Empty;
+
+    /// <summary>Dạng chuẩn hoá để khớp (không dấu, chữ thường, các từ cách nhau 1 khoảng trắng). Duy nhất.</summary>
+    public string Normalized { get; private set; } = string.Empty;
+
+    public string Severity { get; set; } = KeywordSeverity.Block;
+    public string? Note { get; set; }
+    public Guid CreatedBy { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+}
+
+public enum ReportStatus
+{
+    Open = 1,
+
+    /// <summary>Báo cáo đúng — đã xử lý (gỡ tin, nhắc nhở, khoá tài khoản...).</summary>
+    Upheld = 2,
+
+    /// <summary>Không vi phạm.</summary>
+    Dismissed = 3,
+}
+
+public static class ReportReasons
+{
+    public static readonly IReadOnlyDictionary<string, string> Labels = new Dictionary<string, string>
+    {
+        ["scam"] = "Lừa đảo",
+        ["fake"] = "Hàng giả, hàng nhái",
+        ["wrong_category"] = "Sai danh mục",
+        ["duplicate"] = "Trùng lặp",
+        ["offensive"] = "Nội dung phản cảm",
+        ["other"] = "Khác",
+    };
+}
+
+/// <summary>
+/// Báo cáo vi phạm (mục 4.7) trên một tin hoặc một người bán. Nhiều người khác nhau báo cáo cùng tin (đủ ngưỡng) → tin tự tạm ẩn.
+/// Người báo cáo nhận thông báo kết quả khi kiểm duyệt viên xử lý xong (mục 7.4).
+/// </summary>
+public sealed class ListingReport
+{
+    private ListingReport() { }
+
+    public ListingReport(Guid? listingId, Guid sellerId, Guid reporterId, string reason, string? note, DateTimeOffset now, string? ip)
+    {
+        ListingId = listingId;
+        SellerId = sellerId;
+        ReporterId = reporterId;
+        Reason = reason;
+        Note = note;
+        CreatedAt = now;
+        Ip = ip;
+        Status = ReportStatus.Open;
+    }
+
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+
+    /// <summary>Null: báo cáo người bán (từ trang shop), không gắn tin cụ thể.</summary>
+    public Guid? ListingId { get; private set; }
+
+    /// <summary>Người bán bị báo cáo (luôn có, kể cả báo cáo tin) — để gộp theo người bán và quy tắc "tài khoản từng bị báo cáo".</summary>
+    public Guid SellerId { get; private set; }
+
+    public Guid ReporterId { get; private set; }
+    public string Reason { get; private set; } = string.Empty;
+    public string? Note { get; private set; }
+    public ReportStatus Status { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+    public string? Ip { get; private set; }
+
+    public DateTimeOffset? ResolvedAt { get; private set; }
+    public Guid? ResolvedBy { get; private set; }
+    public string? Resolution { get; private set; }
+
+    public void Resolve(ReportStatus status, Guid by, string? resolution, DateTimeOffset now)
+    {
+        Status = status;
+        ResolvedBy = by;
+        Resolution = resolution;
+        ResolvedAt = now;
+    }
+}

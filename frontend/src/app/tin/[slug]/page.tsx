@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Gallery } from "@/components/Gallery";
 import { ContactActions } from "@/components/ContactActions";
-import { ChevronLeftIcon, FlagIcon, HeartIcon, ShieldIcon, WarningIcon } from "@/components/Icons";
+import { ChevronLeftIcon, HeartIcon, ShieldIcon, WarningIcon } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
+import { ReportButton } from "@/components/ReportButton";
 import { ShareButton } from "@/components/ShareButton";
 import { ViewTracker } from "@/components/ViewTracker";
 import { api } from "@/lib/api";
@@ -201,9 +202,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
                 <HeartIcon size={20} /> Lưu tin ({listing.favoriteCount})
               </Link>
               <ShareButton url={url} title={listing.title} />
-              <Link href={loginHref} className="report" rel="nofollow">
-                <FlagIcon size={20} /> Báo cáo tin
-              </Link>
+              <ReportButton target={{ listingSeq: listing.seq }} label="Báo cáo tin" />
             </div>
 
             {/* Cảnh báo cố định cho người mua (mục 5.4); nổi bật hơn khi người bán mới / chưa xác thực SĐT. */}

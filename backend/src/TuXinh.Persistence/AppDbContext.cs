@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TuXinh.Persistence.Outbox;
 
@@ -9,9 +10,12 @@ namespace TuXinh.Persistence;
 /// Một DbContext chung giúp giao dịch xuyên module (vd: lưu tin + ghi outbox) nằm trong một transaction.
 /// </summary>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IEnumerable<IModelContributor> contributors)
-    : DbContext(options)
+    : DbContext(options), IDataProtectionKeyContext
 {
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    /// <summary>Khoá DataProtection (mã hoá bí mật 2FA, cookie OAuth). Lưu DB để không mất khi deploy lại container.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -21,6 +25,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IEnumer
 
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new Settings.AppSettingConfiguration());
+        modelBuilder.Entity<DataProtectionKey>().ToTable("data_protection_keys", "infra");
 
         foreach (var contributor in contributors)
         {

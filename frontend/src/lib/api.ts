@@ -1,5 +1,17 @@
 import "server-only";
-import type { CategoryDetail, CategoryTreeNode, CursorPage, HomeFeed, ListingCard, ListingDetail, Province, SellerProfile } from "./types";
+import type {
+  CategoryDetail,
+  CategoryTreeNode,
+  ContentPage,
+  CursorPage,
+  HomeFeed,
+  ListingCard,
+  ListingDetail,
+  PageVersionSummary,
+  Province,
+  SellerProfile,
+  SiteContent,
+} from "./types";
 
 /**
  * Gọi API từ phía server Next.js (mạng nội bộ, không qua Internet).
@@ -64,4 +76,17 @@ export const api = {
   /** Danh sách có lọc: trang noindex, render theo yêu cầu; lỗi thì hiện thông báo thay vì trang lỗi. */
   search: (query: URLSearchParams) =>
     getJson<CursorPage<ListingCard>>(`/listings?${query.toString()}`, { revalidate: 30, softFail: true }),
+
+  /** Menu + banner đang trong khung giờ (mục 7.2). Lỗi thì ẩn, không hỏng trang. */
+  site: () => getJson<SiteContent>("/content/site", { revalidate: 60, tags: ["content"], softFail: true }),
+
+  /** Trang tĩnh (Điều khoản, Quy chế...), có phiên bản. */
+  page: (slug: string, version?: number) =>
+    getJson<ContentPage>(`/content/pages/${encodeURIComponent(slug)}${version ? `/versions/${version}` : ""}`, {
+      revalidate: 300,
+      tags: [`page:${slug}`],
+    }),
+
+  pageVersions: (slug: string) =>
+    getJson<PageVersionSummary[]>(`/content/pages/${encodeURIComponent(slug)}/versions`, { revalidate: 300, tags: [`page:${slug}`], softFail: true }),
 };

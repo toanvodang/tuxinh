@@ -8,7 +8,8 @@ import { categoryPath, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } fro
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const feed = await api.home();
+  const [feed, site] = await Promise.all([api.home(), api.site()]);
+  const banners = site?.homeBanners ?? [];
   const hot = feed?.hot ?? [];
   const recent = feed?.recent ?? [];
   const categories = feed?.categories ?? [];
@@ -46,8 +47,37 @@ export default async function HomePage() {
             </Link>
           </div>
         </div>
-        {/* Banner do admin quản lý: thêm ở mốc 5. Chưa có ảnh thì không để khung trống (trông như web chưa xong). */}
       </section>
+
+      {/* Banner hẹn giờ do biên tập quản lý (mục 7.2). Không có banner thì không để khung trống. */}
+      {banners.length > 0 && (
+        <section className="banners" aria-label="Chương trình nổi bật">
+          {banners.map((b, i) => {
+            const img = (
+              // eslint-disable-next-line @next/next/no-img-element -- ảnh đã resize sẵn (WebP 800/1200px)
+              <img
+                src={b.imageUrl}
+                srcSet={`${b.imageUrlSmall} 800w, ${b.imageUrl} 1200w`}
+                sizes="(max-width: 900px) 100vw, 1200px"
+                alt={b.title}
+                width={b.width}
+                height={b.height}
+                loading={i === 0 ? "eager" : "lazy"}
+              />
+            );
+            if (!b.linkUrl) return <div key={b.id} className="banner">{img}</div>;
+            return b.linkUrl.startsWith("/") ? (
+              <Link key={b.id} href={b.linkUrl} className="banner">
+                {img}
+              </Link>
+            ) : (
+              <a key={b.id} href={b.linkUrl} className="banner" rel="noopener noreferrer" target="_blank">
+                {img}
+              </a>
+            );
+          })}
+        </section>
+      )}
 
       <nav className="chip-row hide-desktop" aria-label="Danh mục">
         <Link href="/tim-kiem" className="chip is-active">

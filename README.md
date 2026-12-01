@@ -30,6 +30,9 @@ cd frontend && npm install && npm run dev             # http://localhost:3000
 
 - Mở web bằng **http://localhost:3000** (không dùng 127.0.0.1): cookie đăng nhập do API `localhost:5080` đặt chỉ được gửi khi web cũng là `localhost`.
 - Tài khoản mẫu: email `shop-thao-vy@example.com` (5 người bán còn lại tương tự, xem `UsersDemoSeeder`), mật khẩu `tuxinh123`.
+- Quản trị (dev): `quan-tri@example.com` (quản trị viên), `kiem-duyet@example.com` (kiểm duyệt), `bien-tap@example.com` (biên tập), mật khẩu `tuxinh123`.
+  Vào http://localhost:3000/quan-tri — lần đầu phải cài xác thực 2 lớp bằng app Authenticator trên điện thoại.
+- Production: quản trị viên đầu tiên đặt bằng `Auth__BootstrapAdminEmails__0=email@...` (tài khoản đã đăng ký + xác thực email), sau đó cấp quyền cho người khác trong trang quản trị.
 
 Dữ liệu mẫu (6 người bán, ~24 tin) chỉ được seed ở môi trường Development. 34 tỉnh/thành và 3.321 phường/xã chính thức được nạp ở mọi môi trường.
 
@@ -42,10 +45,13 @@ backend/
   src/Modules/
     TuXinh.Modules.Catalog/    danh mục 3 cấp, thuộc tính động, 34 tỉnh/thành → phường/xã
     TuXinh.Modules.Users/      tài khoản: đăng ký/đăng nhập, phiên, hồ sơ, nhật ký, đồng ý điều khoản
-    TuXinh.Modules.Listings/   tin đăng, tìm kiếm, HOT hôm nay, lượt xem, job hết hạn
+    TuXinh.Modules.Listings/   tin đăng, tìm kiếm, HOT hôm nay, lượt xem, job hết hạn; duyệt tin, từ khoá cấm, báo cáo vi phạm
+    TuXinh.Modules.Content/    trang tĩnh có phiên bản (Điều khoản, Quy chế...), banner hẹn giờ, menu
+    TuXinh.Modules.Admin/      nhật ký thao tác quản trị (chỉ thêm), cấu hình hệ thống
   src/TuXinh.Api/              host: bảo mật, rate limit, log, health check, Hangfire
 frontend/
-  src/app/                     trang: /, /c/[...slug], /tim-kiem, /tin/[slug], sitemap, robots
+  src/app/                     trang: /, /c/[...slug], /tim-kiem, /tin/[slug], /[trang tĩnh], /quan-tri/*, sitemap, robots
+  src/components/admin/        trang quản trị (khung + 2FA, duyệt tin, báo cáo, tin, người dùng, từ khoá, nội dung, danh mục, cấu hình, nhật ký)
   src/components/              header 3 kiểu màn hình, thẻ tin, bộ lọc, gallery, chế độ sáng/tối
   src/lib/                     client API (server-only), định dạng, URL
 ```
@@ -100,6 +106,20 @@ CI báo lỗi nếu đổi model mà quên tạo migration.
   bằng trigram, hoặc ảnh gần trùng bằng dHash), giới hạn tin/ngày theo mức tài khoản, mức xác thực tối thiểu, captcha Turnstile (nếu cấu hình),
   bằng chứng cam kết (IP, trình duyệt, phiên bản) và lịch sử mọi phiên bản tin (mục 4.5, 4.6).
 - Nhật ký tài khoản (đăng nhập, đổi thông tin cũ → mới, thiết bị) và bằng chứng đồng ý điều khoản theo phiên bản (mục 6.7, 6.8).
+- Quản trị (mục 7.1): 3 vai trò (quản trị viên / kiểm duyệt viên / biên tập), kiểm ở API bằng chính sách `admin:*`.
+  Bắt buộc 2FA (TOTP — app Authenticator, không cần SMS): cài bằng QR + mật khẩu hiện tại, 10 mã khôi phục (lưu SHA-256);
+  mỗi phiên đăng nhập nhập mã một lần, hiệu lực `admin.mfa_hours` giờ; mã đã dùng không dùng lại được; sai 5 lần khoá 15 phút.
+  Bí mật TOTP mã hoá bằng DataProtection, khoá DataProtection lưu trong bảng `infra.data_protection_keys` (không mất khi deploy lại).
+  Kiểm duyệt viên chỉ khoá tạm thời (≤ 30 ngày) và không khoá được tài khoản quản trị; không ai tự đổi vai trò / tự đặt lại 2FA của mình.
+- Nhật ký quản trị `admin.audit_log` (mục 7.4): ai, thao tác, đối tượng, giá trị trước/sau (JSON), lý do, thời điểm, IP — trigger DB chặn UPDATE/DELETE/TRUNCATE.
+  Production nên chạy API bằng role PostgreSQL không phải chủ bảng (chủ bảng tắt được trigger).
+- Duyệt tin (mục 7.3): chế độ tự động / thủ công / kết hợp; từ khoá "chặn hẳn" luôn chặn (tin không gửi được), "chỉ cảnh báo" chuyển duyệt tay.
+  Khớp không dấu + viết tách ("h.à.n.g g.i.ả", "h a n g", "hànggiả") theo ranh giới từ (không chặn nhầm "chang giay").
+  Quy tắc duyệt tay bật/tắt riêng: tài khoản mới (N tin đầu), SĐT/link trong mô tả, giá lệch trung vị danh mục, tài khoản bị báo cáo 90 ngày.
+  Sửa tin đang hiển thị mà dính quy tắc → quay về chờ duyệt.
+- Báo cáo vi phạm (mục 4.7): phải đăng nhập, mỗi người 1 báo cáo đang mở / tin, tối đa 20 báo cáo / 24 giờ; đủ ngưỡng người khác nhau → tin tự tạm ẩn.
+  Khoá tài khoản → tin đang hiển thị tạm ẩn (qua outbox), mở khoá / hết hạn khoá → hiện lại.
+- Banner / menu: link chỉ nhận đường dẫn nội bộ "/..." hoặc https:// (chặn `javascript:`); trang tĩnh là chữ thuần + đánh dấu tối giản, không nhận HTML.
 - Bí mật chỉ đặt trong biến môi trường (`.env`, không commit). Mẫu: `.env.example`.
 - CI quét lỗ hổng gói NuGet và npm.
 
@@ -128,7 +148,8 @@ Production (dự kiến):
 | 2 | Bộ lọc đầy đủ (đếm kết quả trước khi áp dụng), gợi ý từ khoá, chịu lỗi gõ, lưu tìm kiếm | Chưa làm |
 | 3 | Đăng ký/đăng nhập (email, Facebook, Zalo), JWT + refresh token, hồ sơ, trang người bán, đồng ý điều khoản | **Xong phần code**, đã thử API bằng curl với PostgreSQL + Mailpit thật; chưa thử trên trình duyệt thật, Facebook/Zalo chưa thử (cần App ID). Chưa làm: ảnh đại diện (mốc 4), OTP SĐT, xuất/xoá dữ liệu cá nhân |
 | 4 | Đăng tin, xử lý ảnh, chặn tin trùng, giới hạn tin/ngày, làm mới tin | **Xong phần code**, API đã thử bằng curl với PostgreSQL + SeaweedFS thật; giao diện chưa thử trên trình duyệt thật. Chưa làm: email nhắc trước 3 ngày hết hạn (gộp vào email mốc 6), bật/tắt logo mờ trên trang quản trị (mốc 5, hiện chỉnh trong bảng `platform.settings`) |
-| 5 | Quản trị: duyệt tin, từ khoá cấm, báo cáo, nhật ký, cấu hình, 2FA, văn bản pháp lý | Chưa làm |
+| 5 | Quản trị: duyệt tin, từ khoá cấm, báo cáo, nhật ký, cấu hình, 2FA, văn bản pháp lý | **Xong phần code** (nhánh `moc-5-quan-tri`), API đã thử bằng script với PostgreSQL + Mailpit thật (2FA, phân quyền, duyệt/từ chối hàng loạt, từ khoá, báo cáo + tự ẩn, khoá/mở khoá, gỡ/khôi phục, cấu hình, trang tĩnh + đồng ý lại, banner, menu, ghim, trigger nhật ký); giao diện mới build + curl, chưa thử trên trình duyệt thật. Chưa làm: dashboard thống kê + xuất CSV (mục 7.5, gộp mốc 6), chuông thông báo (mốc 6 — hiện gửi email ngay), bảng Hangfire production sau đăng nhập quản trị |
+
 | 6 | Yêu thích, theo dõi, thông báo, email gộp, chặn người dùng, dashboard, GA4 | Chưa làm |
 
 ### Việc ngoài code

@@ -150,9 +150,30 @@ export type Me = {
   emailPrefs: EmailPrefs;
   pendingConsents: PendingConsent[];
   createdAt: string;
+  /** Vai trò quản trị (mục 7.1); null = người dùng thường. */
+  adminRole: "admin" | "moderator" | "editor" | null;
+  twoFactorEnabled: boolean;
 };
 
 export type AuthResponse = { user: Me };
+
+export type MenuLink = { label: string; url: string };
+
+export type Banner = { id: string; title: string; imageUrl: string; imageUrlSmall: string; width: number; height: number; linkUrl: string | null };
+
+export type SiteContent = { headerMenu: MenuLink[]; footerMenu: MenuLink[]; homeBanners: Banner[] };
+
+export type ContentPage = {
+  slug: string;
+  title: string;
+  version: number;
+  body: string;
+  publishedAt: string;
+  legalDocument: string | null;
+  changeNote: string | null;
+};
+
+export type PageVersionSummary = { version: number; title: string; publishedAt: string; changeNote: string | null; consentVersion: string | null };
 
 export type LoginProvider = { name: string; label: string };
 
@@ -217,7 +238,8 @@ export type MyListingItem = {
   title: string;
   price: number;
   isNegotiable: boolean;
-  status: "Active" | "Pending" | "Hidden" | "Sold" | "Expired" | "Rejected" | "Removed";
+  status: "Active" | "Pending" | "Hidden" | "Sold" | "Expired" | "Rejected" | "Removed" | "Suspended";
+
   statusReason: string | null;
   coverUrl: string | null;
   views: number;

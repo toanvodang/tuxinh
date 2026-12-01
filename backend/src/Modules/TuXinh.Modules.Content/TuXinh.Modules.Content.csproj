@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\TuXinh.SharedKernel\TuXinh.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\TuXinh.Persistence\TuXinh.Persistence.csproj" />
+  </ItemGroup>
+</Project>

@@ -10,8 +10,10 @@ using TuXinh.Modules.Listings.Application;
 using TuXinh.Modules.Listings.Contracts;
 using TuXinh.Modules.Listings.Domain;
 using TuXinh.Modules.Listings.Infrastructure;
+using TuXinh.Modules.Users.Contracts;
 using TuXinh.Persistence;
 using TuXinh.Persistence.Jobs;
+using TuXinh.Persistence.Outbox;
 using TuXinh.Persistence.Settings;
 using TuXinh.SharedKernel.Auth;
 using TuXinh.SharedKernel.Http;
@@ -33,6 +35,11 @@ public sealed class ListingsModule : IModule
         services.AddScoped<ListingQueries>();
         services.AddScoped<ExpireListingsJob>();
         services.AddScoped<SellerListingsService>();
+        services.AddScoped<ContentScreening>();
+        services.AddScoped<ReportService>();
+        services.AddScoped<AdminListingsService>();
+        services.AddScoped<IDomainEventHandler<UserLocked>, AccountEventHandlers>();
+        services.AddScoped<IDomainEventHandler<UserUnlocked>, AccountEventHandlers>();
         services.AddScoped<CleanupOrphanUploadsJob>();
         services.Configure<TurnstileOptions>(configuration.GetSection(TurnstileOptions.Section));
         services.AddHttpClient("turnstile", c => c.Timeout = TimeSpan.FromSeconds(5));
@@ -112,6 +119,9 @@ public sealed class ListingsModule : IModule
 
         MapSellers(api);
         SellerEndpoints.Map(api);
+        ReportEndpoints.Map(api);
+        AdminListingsEndpoints.Map(api);
+
     }
 
     private static void MapSellers(IEndpointRouteBuilder api) =>

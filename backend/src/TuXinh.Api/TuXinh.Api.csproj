@@ -9,6 +9,8 @@
     <ProjectReference Include="..\Modules\TuXinh.Modules.Catalog\TuXinh.Modules.Catalog.csproj" />
     <ProjectReference Include="..\Modules\TuXinh.Modules.Users\TuXinh.Modules.Users.csproj" />
     <ProjectReference Include="..\Modules\TuXinh.Modules.Listings\TuXinh.Modules.Listings.csproj" />
+    <ProjectReference Include="..\Modules\TuXinh.Modules.Content\TuXinh.Modules.Content.csproj" />
+    <ProjectReference Include="..\Modules\TuXinh.Modules.Admin\TuXinh.Modules.Admin.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

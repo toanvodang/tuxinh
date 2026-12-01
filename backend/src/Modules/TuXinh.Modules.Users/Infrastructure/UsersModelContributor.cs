@@ -33,6 +33,14 @@ internal sealed class UsersModelContributor : IModelContributor
             b.Property(x => x.EmailOnFavoriteChange).HasDefaultValue(true);
             b.Property(x => x.EmailOnSavedSearch).HasDefaultValue(true);
             b.Property(x => x.EmailOnListingStatus).HasDefaultValue(true);
+            b.Property(x => x.LockReason).HasMaxLength(500);
+            b.Property(x => x.AdminRole).HasMaxLength(20);
+            b.Property(x => x.TotpSecret).HasMaxLength(500);
+            b.Property(x => x.RecoveryCodeHashes).HasDefaultValueSql("'{}'::text[]");
+            b.Ignore(x => x.TwoFactorEnabled);
+            // Danh sách tài khoản quản trị (ít dòng) và job tự mở khoá khi hết hạn.
+            b.HasIndex(x => x.AdminRole).HasFilter("admin_role IS NOT NULL");
+            b.HasIndex(x => x.LockedUntil).HasFilter("status = 'Locked' AND locked_until IS NOT NULL");
         });
 
         modelBuilder.Entity<UserLogin>(b =>

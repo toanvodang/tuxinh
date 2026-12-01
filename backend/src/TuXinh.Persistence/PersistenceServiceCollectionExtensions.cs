@@ -1,5 +1,6 @@
 using Hangfire;
 using Hangfire.PostgreSql;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,6 +48,10 @@ public static class PersistenceServiceCollectionExtensions
                 SchemaName = "hangfire",
                 PrepareSchemaIfNecessary = true,
             }));
+
+        services.AddDataProtection()
+            .SetApplicationName("tuxinh")
+            .PersistKeysToDbContext<AppDbContext>();
 
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
         services.AddScoped<IEmailQueue, HangfireEmailQueue>();

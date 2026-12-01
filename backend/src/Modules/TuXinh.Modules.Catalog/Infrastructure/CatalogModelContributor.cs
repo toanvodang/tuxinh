@@ -69,7 +69,9 @@ internal sealed class CatalogModelContributor : IModelContributor
             b.Property(x => x.Name).HasMaxLength(100);
             b.Property(x => x.Slug).HasMaxLength(100);
             b.Property(x => x.Center).HasColumnType("geography (point, 4326)");
+            b.Property(x => x.ManualOverride).HasDefaultValue(false);
             b.HasIndex(x => new { x.ProvinceCode, x.Slug }).IsUnique();
+
             b.HasOne<Province>().WithMany().HasForeignKey(x => x.ProvinceCode).OnDelete(DeleteBehavior.Restrict);
         });
     }

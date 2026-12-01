@@ -1,38 +1,75 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RichText } from "@/components/RichText";
+import { api } from "@/lib/api";
+import { formatDate } from "@/lib/format";
+import { stripTitle } from "@/lib/text";
 
-// Các trang thuộc mốc sau. Đặt sẵn để link trong giao diện không bị 404; không cho index.
-const PAGES: Record<string, { title: string; note: string }> = {
+// Trang thuộc mốc sau: đặt sẵn để link trong giao diện không bị 404; không cho index.
+const PLACEHOLDERS: Record<string, { title: string; note: string }> = {
   "yeu-thich": { title: "Tin đã lưu", note: "Lưu tin yêu thích, theo dõi người bán — mốc 6." },
   "thong-bao": { title: "Thông báo", note: "Chuông thông báo và email gộp theo ngày — mốc 6." },
-  "dieu-khoan": { title: "Điều khoản sử dụng", note: "Nội dung do luật sư soạn, có quản lý phiên bản — mốc 5." },
-  "quy-che": { title: "Quy chế hoạt động", note: "Nội dung do luật sư soạn, có quản lý phiên bản — mốc 5." },
-  "chinh-sach-bao-mat": { title: "Chính sách bảo mật", note: "Nội dung do luật sư soạn, có quản lý phiên bản — mốc 5." },
-  "ho-tro": { title: "Hỗ trợ", note: "Trang hỗ trợ người dùng." },
 };
 
-export const dynamicParams = false;
+// Trang tĩnh do biên tập quản lý (mục 7.2): Điều khoản, Quy chế, Chính sách bảo mật, Hỗ trợ, trang thêm mới. ISR 5 phút.
+export const revalidate = 300;
 
 export function generateStaticParams() {
-  return Object.keys(PAGES).map((page) => ({ page }));
+  return ["dieu-khoan", "quy-che", "chinh-sach-bao-mat", "ho-tro", ...Object.keys(PLACEHOLDERS)].map((page) => ({ page }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/[page]">): Promise<Metadata> {
-  const info = PAGES[(await params).page];
-  return { title: info?.title, robots: { index: false, follow: true } };
+  const slug = (await params).page;
+  if (PLACEHOLDERS[slug]) return { title: PLACEHOLDERS[slug].title, robots: { index: false, follow: true } };
+  const page = await api.page(slug);
+  return page ? { title: page.title, alternates: { canonical: `/${slug}` } } : {};
 }
 
-export default async function PlaceholderPage({ params }: PageProps<"/[page]">) {
-  const info = PAGES[(await params).page];
-  if (!info) notFound();
+export default async function StaticPage({ params }: PageProps<"/[page]">) {
+  const slug = (await params).page;
+  const placeholder = PLACEHOLDERS[slug];
+  if (placeholder) {
+    return (
+      <div className="container prose">
+        <h1>{placeholder.title}</h1>
+        <p className="muted">Tính năng đang được xây dựng. {placeholder.note}</p>
+        <Link href="/" className="btn btn-outline">
+          Về trang chủ
+        </Link>
+      </div>
+    );
+  }
+
+  const page = await api.page(slug);
+  if (!page) notFound();
+  const versions = page.legalDocument ? ((await api.pageVersions(slug)) ?? []) : [];
+
   return (
-    <div className="container prose">
-      <h1>{info.title}</h1>
-      <p className="muted">Tính năng đang được xây dựng. {info.note}</p>
-      <Link href="/" className="btn btn-outline">
-        Về trang chủ
-      </Link>
-    </div>
+    <article className="container prose page-body">
+      <h1>{page.title}</h1>
+      <p className="muted small">
+        {page.legalDocument ? `Phiên bản ${page.version} · ` : ""}Cập nhật {formatDate(page.publishedAt)}
+      </p>
+      <RichText text={stripTitle(page.body, page.title)} />
+      {versions.length > 1 && (
+        <section className="page-versions">
+          <h2>Các phiên bản trước</h2>
+          <ul>
+            {versions
+              .filter((v) => v.version !== page.version)
+              .map((v) => (
+                <li key={v.version}>
+                  <Link href={`/${slug}/phien-ban/${v.version}`} rel="nofollow">
+                    Phiên bản {v.version}
+                  </Link>{" "}
+                  — {formatDate(v.publishedAt)}
+                  {v.changeNote ? ` · ${v.changeNote}` : ""}
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
+    </article>
   );
 }

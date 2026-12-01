@@ -8,3 +8,9 @@ export function normalizeVi(input: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/** Nội dung trang tĩnh thường bắt đầu bằng "# Tiêu đề" trùng tiêu đề trang: bỏ dòng đó cho khỏi lặp. */
+export function stripTitle(body: string, title: string): string {
+  const [first, ...rest] = body.split("\n");
+  return first.replace(/^#\s+/, "").trim() === title.trim() ? rest.join("\n") : body;
+}

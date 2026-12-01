@@ -22,6 +22,10 @@
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.15" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <!-- Khoá DataProtection lưu trong PostgreSQL: bí mật 2FA, cookie OAuth không hỏng khi deploy lại / chạy nhiều instance. -->
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
+    <!-- Mã QR cài 2FA cho tài khoản quản trị (ảnh PNG, không gọi dịch vụ ngoài). -->
+    <PackageVersion Include="QRCoder" Version="1.9.0" />
     <!-- Kho ảnh: API S3 (Cloudflare R2 production, SeaweedFS máy dev). -->
     <PackageVersion Include="AWSSDK.S3" Version="4.1.3" />
     <!-- Xử lý ảnh bằng libvips: nhanh, ít RAM (giải mã thu nhỏ ngay lúc đọc). Chỉ kéo thư viện native cho Windows (dev) và Linux (Docker). -->

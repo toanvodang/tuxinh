@@ -20,6 +20,7 @@ public sealed class CatalogModule : IModule
         services.AddSingleton<IModelContributor, CatalogModelContributor>();
         services.AddScoped<ICatalogReader, CatalogReader>();
         services.AddScoped<IDataSeeder, CatalogSeeder>();
+        services.AddScoped<CatalogAdmin>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
@@ -47,5 +48,7 @@ public sealed class CatalogModule : IModule
                 TypedResults.Ok(await reader.GetWardsAsync(code, ct)))
             .WithName("GetWards")
             .WithPublicCache(3600);
+
+        CatalogAdminEndpoints.Map(api);
     }
 }

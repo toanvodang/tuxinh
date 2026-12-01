@@ -143,10 +143,20 @@ internal sealed class AuthService(
                 : InvalidCredentials();
         }
 
+        if (user.Status == UserStatus.Locked && user.LockedUntil is { } lockedUntil && lockedUntil <= now)
+        {
+            user.Unlock(now); // hết hạn khoá nhưng job chưa kịp chạy
+        }
+
         if (user.Status == UserStatus.Locked)
         {
-            return Problem(StatusCodes.Status403Forbidden, "Tài khoản đã bị khoá. Liên hệ hỗ trợ nếu bạn cho rằng đây là nhầm lẫn.", "account_locked");
+            await db.SaveChangesAsync(ct); // lưu bộ đếm sai mật khẩu đã reset ở trên (nếu có)
+            var until = user.LockedUntil is { } u ? $" đến {u.ToOffset(TimeSpan.FromHours(7)):HH:mm dd/MM/yyyy}" : string.Empty;
+            return Problem(StatusCodes.Status403Forbidden,
+                $"Tài khoản đã bị khoá{until}. Lý do: {user.LockReason ?? "vi phạm quy chế"}. Liên hệ hỗ trợ nếu bạn cho rằng đây là nhầm lẫn.",
+                "account_locked");
         }
+
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
         {

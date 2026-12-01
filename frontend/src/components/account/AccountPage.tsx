@@ -31,6 +31,8 @@ const DOC_LABELS: Record<string, string> = {
   privacy: "Chính sách xử lý dữ liệu cá nhân",
 };
 
+const DOC_PATHS: Record<string, string> = { terms: "/dieu-khoan", rules: "/quy-che", privacy: "/chinh-sach-bao-mat" };
+
 const PROVIDER_LABELS: Record<string, string> = { facebook: "Facebook", zalo: "Zalo", password: "Email + mật khẩu" };
 
 type Notice = { welcome: boolean; linked: string | null; error: string | null };
@@ -192,8 +194,16 @@ function PendingConsents({ me }: { me: Me }) {
     <div className="alert alert-strong" role="note">
       <div style={{ display: "grid", gap: 8 }}>
         <p>
-          Chúng tôi đã cập nhật {me.pendingConsents.map((c) => DOC_LABELS[c.document] ?? c.document).join(", ")}. Vui lòng đọc và
-          đồng ý để tiếp tục đăng tin.
+          Chúng tôi đã cập nhật{" "}
+          {me.pendingConsents.map((c, i) => (
+            <span key={c.document}>
+              {i > 0 && ", "}
+              <a href={DOC_PATHS[c.document] ?? "/"} target="_blank" rel="noopener">
+                {DOC_LABELS[c.document] ?? c.document}
+              </a>
+            </span>
+          ))}
+          . Vui lòng đọc và đồng ý để tiếp tục đăng tin.
         </p>
         <Message value={message} />
         <div>

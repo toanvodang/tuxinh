@@ -26,13 +26,17 @@ const STATUS_LABELS: Record<MyListingItem["status"], string> = {
   Expired: "Hết hạn",
   Rejected: "Bị từ chối",
   Removed: "Bị gỡ",
+  Suspended: "Tạm ẩn chờ kiểm tra",
 };
 
 /** Quản lý tin (mục 4.3, 4.4): làm mới, đã bán, ẩn/hiện, còn hàng, sửa, xoá; số liệu xem / lưu / liên hệ từng tin. */
 export function MyListings({ submittedSeq }: { submittedSeq: number | null }) {
   const router = useRouter();
   const { status: auth } = useMe();
-  const [tab, setTab] = useState<string>("");
+  // ?tab=hidden từ link trong email thông báo.
+  const [tab, setTab] = useState<string>(() =>
+    typeof window === "undefined" ? "" : (TABS.find((t) => t.id === new URLSearchParams(window.location.search).get("tab"))?.id ?? ""),
+  );
   const [page, setPage] = useState<MyListingsPage | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(
@@ -164,6 +168,10 @@ export function MyListings({ submittedSeq }: { submittedSeq: number | null }) {
                   {item.statusReason && (item.status === "Rejected" || item.status === "Removed") && (
                     <p className="field-error">Lý do: {item.statusReason}</p>
                   )}
+                  {item.status === "Suspended" && (
+                    <p className="field-error">Tin đang tạm ẩn trong lúc chúng tôi kiểm tra (báo cáo vi phạm hoặc tài khoản đang bị khoá).</p>
+                  )}
+
                   <p className="my-stats">
                     {item.views} lượt xem · {item.favorites} lượt lưu · {item.contacts} lượt liên hệ
                     {item.status === "Active" && item.expiresAt ? ` · hết hạn ${new Date(item.expiresAt).toLocaleDateString("vi-VN")}` : ""}

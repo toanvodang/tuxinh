@@ -31,6 +31,12 @@ public sealed class Province
 
     public string Slug { get; private set; } = string.Empty;
     public int SortOrder { get; private set; }
+
+    public void Rename(string name, string? shortName)
+    {
+        Name = name;
+        ShortName = shortName;
+    }
 }
 
 /// <summary>
@@ -60,9 +66,24 @@ public sealed class Ward
     public string Slug { get; private set; } = string.Empty;
     public Point Center { get; private set; } = null!;
 
+    /// <summary>Quản trị đã sửa tay tên / toạ độ: lần đồng bộ file chính thức sau không ghi đè.</summary>
+    public bool ManualOverride { get; private set; }
+
+    public void EditByAdmin(string name, double latitude, double longitude)
+    {
+        Name = name;
+        Center = new Point(longitude, latitude) { SRID = 4326 };
+        ManualOverride = true;
+    }
+
     /// <summary>Cập nhật theo file chính thức (đổi tên, xã lên phường, chỉnh toạ độ). Trả true nếu có thay đổi. Slug giữ nguyên.</summary>
     public bool SyncOfficial(string name, double latitude, double longitude)
     {
+        if (ManualOverride)
+        {
+            return false;
+        }
+
         var moved = Math.Abs(Center.Y - latitude) > 1e-6 || Math.Abs(Center.X - longitude) > 1e-6;
         if (Name == name && !moved)
         {

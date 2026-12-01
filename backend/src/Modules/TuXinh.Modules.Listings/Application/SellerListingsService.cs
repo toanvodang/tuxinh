@@ -28,6 +28,7 @@ internal sealed partial class SellerListingsService(
     IFileStorage storage,
     IImageProcessor images,
     ICaptchaVerifier captcha,
+    ContentScreening screening,
     ListingCardFactory cards,
     TimeProvider clock,
     ILogger<SellerListingsService> logger)
@@ -205,13 +206,20 @@ internal sealed partial class SellerListingsService(
                 new() { ["duplicate"] = duplicate });
         }
 
+        var screened = await screening.ScreenAsync(
+            new ScreeningInput(userId, resolved.Category.Category.Id, resolved.Title, resolved.Description, resolved.Price, IsNewListing: true), ct);
+        if (Blocked(screened) is { } blocked)
+        {
+            return blocked;
+        }
+
         var listing = new Listing(userId, resolved.Category.Category.Id, resolved.Title, resolved.Description, resolved.Price,
             body.Listing.IsNegotiable, resolved.AttributesJson, resolved.Ward.ProvinceCode, resolved.Ward.Code, resolved.Location, now)
         {
             YoutubeId = resolved.YoutubeId,
         };
         listing.SyncImages(resolved.Images, now);
-        listing.Submit(now, await settings.GetAsync(SettingKeys.ExpireDays, 30, ct), await NeedsReviewAsync(ct));
+        listing.Submit(now, await settings.GetAsync(SettingKeys.ExpireDays, 30, ct), screened.ReviewFlags);
         db.Add(listing);
         resolved.Uploads.ForEach(u => u.AttachTo(listing.Id));
 
@@ -249,6 +257,13 @@ internal sealed partial class SellerListingsService(
             return TypedResults.ValidationProblem(errors);
         }
 
+        var screened = await screening.ScreenAsync(
+            new ScreeningInput(userId, resolved.Category.Category.Id, resolved.Title, resolved.Description, resolved.Price, IsNewListing: false), ct);
+        if (Blocked(screened) is { } blocked)
+        {
+            return blocked;
+        }
+
         var now = clock.GetUtcNow();
         listing.Update(resolved.Title, resolved.Description, resolved.Price, body.Listing.IsNegotiable, resolved.AttributesJson, now);
         listing.SetCategory(resolved.Category.Category.Id, now);
@@ -257,10 +272,11 @@ internal sealed partial class SellerListingsService(
         listing.SyncImages(resolved.Images, now);
         resolved.Uploads.ForEach(u => u.AttachTo(listing.Id));
 
-        // Tin bị từ chối: sửa xong thì gửi lại.
-        if (listing.Status == ListingStatus.Rejected)
+        // Tin bị từ chối / đang chờ duyệt: sửa xong thì gửi lại (hết dính quy tắc thì hiển thị luôn).
+        // Tin đang hiển thị / ẩn / hết hạn mà nội dung mới dính quy tắc duyệt tay (mục 7.3) → quay về chờ duyệt.
+        if (listing.Status is ListingStatus.Rejected or ListingStatus.Pending || screened.ReviewFlags.Count > 0)
         {
-            listing.Submit(now, await settings.GetAsync(SettingKeys.ExpireDays, 30, ct), await NeedsReviewAsync(ct));
+            listing.Submit(now, await settings.GetAsync(SettingKeys.ExpireDays, 30, ct), screened.ReviewFlags);
         }
 
         var version = await NextVersionAsync(listing.Id, ct);
@@ -291,7 +307,7 @@ internal sealed partial class SellerListingsService(
         {
             "active" => query.Where(l => l.Status == ListingStatus.Active),
             "pending" => query.Where(l => l.Status == ListingStatus.Pending),
-            "hidden" => query.Where(l => l.Status == ListingStatus.Hidden),
+            "hidden" => query.Where(l => l.Status == ListingStatus.Hidden || l.Status == ListingStatus.Suspended),
             "sold" => query.Where(l => l.Status == ListingStatus.Sold),
             "expired" => query.Where(l => l.Status == ListingStatus.Expired),
             "rejected" => query.Where(l => l.Status == ListingStatus.Rejected || l.Status == ListingStatus.Removed),
@@ -676,7 +692,7 @@ internal sealed partial class SellerListingsService(
             SELECT l.seq, l.slug, l.title, l.status, l.bumped_at
             FROM listings.listings l
             WHERE l.seller_id = @seller
-              AND l.status IN ('Active', 'Pending', 'Hidden', 'Expired')
+              AND l.status IN ('Active', 'Pending', 'Hidden', 'Expired', 'Suspended')
               AND (@exclude::uuid IS NULL OR l.id <> @exclude::uuid)
               AND (
                     similarity(l.search_text, @text) >= @threshold
@@ -718,9 +734,21 @@ internal sealed partial class SellerListingsService(
             await settings.GetAsync(SettingKeys.BumpCooldownHours, 24, ct));
     }
 
-    /// <summary>Chế độ duyệt (mục 7.3): "manual" → mọi tin chờ duyệt. "auto"/"hybrid" → hiện ngay (quy tắc chuyển duyệt tay: mốc 5).</summary>
-    private async Task<bool> NeedsReviewAsync(CancellationToken ct) =>
-        await settings.GetAsync(SettingKeys.ModerationMode, "hybrid", ct) == "manual";
+    /// <summary>Tin có từ khoá "chặn hẳn" (mục 7.3): không cho gửi, nói rõ từ nào để người bán sửa.</summary>
+    private static IResult? Blocked(ScreeningResult screened) =>
+        screened.BlockedTerms.Count == 0
+            ? null
+            : TypedResults.ValidationProblem(
+                new Dictionary<string, string[]>
+                {
+                    ["description"] =
+                    [
+                        $"Tin có từ không được phép đăng: {string.Join(", ", screened.BlockedTerms.Select(t => $"“{t}”"))}. " +
+                        "Xem danh sách hàng cấm đăng ở đầu trang, sửa lại tiêu đề / mô tả rồi gửi lại.",
+                    ],
+                },
+                title: "Tin có nội dung không được phép đăng.",
+                extensions: new Dictionary<string, object?> { ["code"] = "banned_keyword" });
 
     private async Task<Guid?> OwnedListingIdAsync(Guid userId, long seq, CancellationToken ct) =>
         await db.Set<Listing>().Where(l => l.Seq == seq && l.SellerId == userId && Editable.Contains(l.Status))
@@ -752,6 +780,8 @@ internal sealed partial class SellerListingsService(
     private static string StatusGroup(ListingStatus s) => s switch
     {
         ListingStatus.Removed => "rejected",
+        ListingStatus.Suspended => "hidden",
+
         _ => s.ToString().ToLowerInvariant(),
     };
 

@@ -27,7 +27,9 @@ internal sealed class MeQueries(AppDbContext db, ConsentService consents)
             u.PasswordHash is not null, logins,
             new EmailPrefsDto(u.EmailOnFollowedSeller, u.EmailOnFavoriteChange, u.EmailOnSavedSearch, u.EmailOnListingStatus),
             await consents.PendingAsync(userId, ct),
-            u.CreatedAt);
+            u.CreatedAt,
+            u.AdminRole,
+            u.TwoFactorEnabled);
     }
 }
 

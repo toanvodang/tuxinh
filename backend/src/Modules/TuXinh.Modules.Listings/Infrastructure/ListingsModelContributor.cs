@@ -38,6 +38,11 @@ internal sealed class ListingsModelContributor : IModelContributor
             b.Property(x => x.YoutubeId).HasMaxLength(11);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.StatusReason).HasMaxLength(500);
+            b.Property(x => x.HoldReason).HasMaxLength(20);
+            b.Property(x => x.ReviewFlags).HasDefaultValueSql("'{}'::text[]");
+            // Hàng chờ duyệt (cũ trước) và danh sách tạm ẩn: index một phần, nhỏ.
+            b.HasIndex(x => new { x.UpdatedAt, x.Seq }).HasFilter("status = 'Pending'").HasDatabaseName("ix_listings_pending");
+            b.HasIndex(x => x.SellerId).HasFilter("status = 'Suspended'").HasDatabaseName("ix_listings_suspended");
 
             b.HasMany(x => x.Images).WithOne().HasForeignKey(i => i.ListingId).OnDelete(DeleteBehavior.Cascade);
             b.Navigation(x => x.Images).UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -141,5 +146,38 @@ internal sealed class ListingsModelContributor : IModelContributor
             b.HasKey(x => x.ListingId);
             b.HasOne<Listing>().WithOne().HasForeignKey<HomePin>(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<BannedKeyword>(b =>
+        {
+            b.ToTable("banned_keywords", Schema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Phrase).HasMaxLength(100);
+            b.Property(x => x.Normalized).HasMaxLength(100);
+            b.HasIndex(x => x.Normalized).IsUnique();
+            b.Property(x => x.Severity).HasMaxLength(10);
+            b.Property(x => x.Note).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<ListingReport>(b =>
+        {
+            b.ToTable("reports", Schema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Reason).HasMaxLength(30);
+            b.Property(x => x.Note).HasMaxLength(500);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Resolution).HasMaxLength(500);
+            b.Property(x => x.Ip).HasMaxLength(45);
+            // Mỗi người chỉ có 1 báo cáo đang mở cho mỗi tin / mỗi người bán (báo cáo lại sau khi đã xử lý thì được).
+            b.HasIndex(x => new { x.ReporterId, x.ListingId }).IsUnique().AreNullsDistinct(false)
+                .HasFilter("status = 'Open' AND listing_id IS NOT NULL").HasDatabaseName("ux_reports_open_listing");
+            b.HasIndex(x => new { x.ReporterId, x.SellerId }).IsUnique()
+                .HasFilter("status = 'Open' AND listing_id IS NULL").HasDatabaseName("ux_reports_open_seller");
+            b.HasIndex(x => new { x.Status, x.CreatedAt });
+            b.HasIndex(x => new { x.ListingId, x.Status });
+            b.HasIndex(x => new { x.SellerId, x.CreatedAt });
+            b.HasIndex(x => new { x.ReporterId, x.CreatedAt });
+            b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Restrict);
+        });
+
     }
 }

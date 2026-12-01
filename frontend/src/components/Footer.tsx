@@ -1,8 +1,19 @@
 import Link from "next/link";
+import { api } from "@/lib/api";
 import { SITE_NAME } from "@/lib/site";
 import { ThemeToggle } from "./ThemeToggle";
 
-export function Footer() {
+// Link mặc định khi API chưa chạy / lỗi (menu do biên tập sửa trong trang quản trị, mục 7.2).
+const DEFAULT_LINKS = [
+  { label: "Điều khoản sử dụng", url: "/dieu-khoan" },
+  { label: "Quy chế hoạt động", url: "/quy-che" },
+  { label: "Chính sách bảo mật", url: "/chinh-sach-bao-mat" },
+  { label: "Hỗ trợ", url: "/ho-tro" },
+];
+
+export async function Footer() {
+  const site = await api.site();
+  const links = site?.footerMenu.length ? site.footerMenu : DEFAULT_LINKS;
   return (
     <footer className="site-footer">
       <div className="container footer-row">
@@ -13,10 +24,11 @@ export function Footer() {
           <ThemeToggle />
         </div>
         <ul className="footer-links">
-          <li><Link href="/dieu-khoan">Điều khoản sử dụng</Link></li>
-          <li><Link href="/quy-che">Quy chế hoạt động</Link></li>
-          <li><Link href="/chinh-sach-bao-mat">Chính sách bảo mật</Link></li>
-          <li><Link href="/ho-tro">Hỗ trợ</Link></li>
+          {links.map((l) => (
+            <li key={l.url + l.label}>
+              {l.url.startsWith("/") ? <Link href={l.url}>{l.label}</Link> : <a href={l.url} rel="noopener noreferrer" target="_blank">{l.label}</a>}
+            </li>
+          ))}
         </ul>
       </div>
     </footer>

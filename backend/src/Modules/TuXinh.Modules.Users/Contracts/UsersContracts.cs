@@ -1,3 +1,5 @@
+using TuXinh.SharedKernel.Domain;
+
 namespace TuXinh.Modules.Users.Contracts;
 
 /// <summary>Thông tin công khai của người bán. Không bao giờ chứa số điện thoại/email.</summary>
@@ -39,4 +41,54 @@ public sealed record PosterStatus(bool Active, bool EmailVerified, bool PhoneVer
 public interface IPosterDirectory
 {
     Task<PosterStatus?> GetAsync(Guid userId, CancellationToken ct);
+}
+
+/// <summary>Tài khoản bị quản trị khoá: module Listings tạm ẩn tin đang hiển thị của người này.</summary>
+public sealed record UserLocked(Guid UserId, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>Tài khoản được mở khoá (tay hoặc hết hạn khoá): tin bị tạm ẩn vì khoá được hiện lại.</summary>
+public sealed record UserUnlocked(Guid UserId, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>Thông tin tài khoản cho màn hình quản trị (có email — chỉ dùng trong endpoint quản trị).</summary>
+public sealed record UserBrief(
+    Guid Id,
+    string DisplayName,
+    string Username,
+    string? Email,
+    string Status,
+    DateTimeOffset CreatedAt,
+    bool EmailVerified,
+    bool PhoneVerified,
+    bool IsFoundingSeller,
+    string? AvatarUrl);
+
+public interface IUserLookup
+{
+    Task<IReadOnlyDictionary<Guid, UserBrief>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
+    /// <summary>Tìm theo email, tên đăng nhập, tên hiển thị hoặc SĐT (cho bộ lọc "tin của người bán" trong quản trị).</summary>
+    Task<IReadOnlyList<Guid>> FindIdsAsync(string query, int limit, CancellationToken ct);
+}
+
+public static class NoticeCategories
+{
+    /// <summary>Tin được duyệt / bị từ chối / bị gỡ / tạm ẩn — tôn trọng cài đặt "email trạng thái tin".</summary>
+    public const string ListingStatus = "listing_status";
+
+    /// <summary>Kết quả xử lý báo cáo vi phạm gửi người báo cáo (mục 4.7).</summary>
+    public const string ReportResult = "report_result";
+
+    /// <summary>Tài khoản bị khoá / mở khoá — luôn gửi.</summary>
+    public const string Account = "account";
+}
+
+/// <summary>
+/// Gửi thông báo cho người dùng (mục 6.5). Giai đoạn này gửi email ngay (nếu email đã xác thực và người dùng không tắt loại đó);
+/// mốc 6 thêm chuông thông báo + email gộp theo ngày mà nơi gọi không phải sửa.
+/// </summary>
+public interface IAccountNotifier
+{
+    /// <param name="message">Chữ thuần (được HTML-encode khi đưa vào email).</param>
+    /// <param name="linkPath">Đường dẫn trên web, vd "/tin-cua-toi".</param>
+    Task NotifyAsync(Guid userId, string category, string subject, string message, string? linkPath, CancellationToken ct);
 }

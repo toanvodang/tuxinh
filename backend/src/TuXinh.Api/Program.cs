@@ -1,7 +1,9 @@
 using Hangfire;
 using Serilog;
 using TuXinh.Api.Hosting;
+using TuXinh.Modules.Admin;
 using TuXinh.Modules.Catalog;
+using TuXinh.Modules.Content;
 using TuXinh.Modules.Listings;
 using TuXinh.Modules.Users;
 using TuXinh.Persistence;
@@ -14,7 +16,7 @@ try
     var builder = WebApplication.CreateBuilder(args);
 
     // Danh sách module. Giai đoạn sau thêm Promotion / Orders / Payments / Chat vào đây.
-    IModule[] modules = [new CatalogModule(), new UsersModule(), new ListingsModule()];
+    IModule[] modules = [new CatalogModule(), new UsersModule(), new ListingsModule(), new ContentModule(), new AdminModule()];
 
     builder.AddObservability();
     builder.WebHost.ConfigureKestrel(k =>

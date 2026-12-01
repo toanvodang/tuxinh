@@ -26,7 +26,7 @@ function Logo({ withTagline }: { withTagline?: boolean }) {
  * - Mobile: logo + ô tìm kiếm; điều hướng chính nằm ở thanh dưới đáy.
  */
 export async function Header() {
-  const categories = (await api.categories()) ?? [];
+  const [categories, site] = await Promise.all([api.categories().then((c) => c ?? []), api.site()]);
 
   return (
     <header className="site-header">
@@ -82,7 +82,7 @@ export async function Header() {
           <SearchForm placeholder="Tìm váy, áo, size…" id="q-mobile" />
         </div>
 
-        <HeaderCategories categories={categories.map((c) => ({ slug: c.slug, name: c.name }))} />
+        <HeaderCategories categories={categories.map((c) => ({ slug: c.slug, name: c.name }))} links={site?.headerMenu ?? []} />
       </div>
     </header>
   );

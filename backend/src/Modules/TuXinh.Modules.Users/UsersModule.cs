@@ -1,5 +1,7 @@
 using System.Text;
+using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +13,7 @@ using TuXinh.Modules.Users.Contracts;
 using TuXinh.Modules.Users.Domain;
 using TuXinh.Modules.Users.Infrastructure;
 using TuXinh.Persistence;
+using TuXinh.Persistence.Jobs;
 using TuXinh.SharedKernel.Auth;
 using TuXinh.SharedKernel.Modules;
 
@@ -50,6 +53,14 @@ public sealed class UsersModule : IModule
         services.AddScoped<AuthService>();
         services.AddScoped<IExternalLoginProvider, FacebookLoginProvider>();
         services.AddScoped<IExternalLoginProvider, ZaloLoginProvider>();
+        services.AddScoped<AdminAccess>();
+        services.AddScoped<TwoFactorService>();
+        services.AddScoped<AdminUsersService>();
+        services.AddScoped<IAccountNotifier, AccountNotifier>();
+        services.AddScoped<IUserLookup, UserLookup>();
+        services.AddScoped<UnlockExpiredAccountsJob>();
+        services.AddScoped<IDataSeeder, AdminBootstrapSeeder>();
+        services.AddSingleton<IRecurringJobsRegistration, UsersJobs>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(o =>
@@ -91,15 +102,32 @@ public sealed class UsersModule : IModule
                     },
                 };
             });
-        services.AddAuthorization();
+        // Chính sách quản trị (mục 7.1): đúng vai trò + phiên đã nhập mã 2FA. Module khác chỉ dùng tên chính sách (SharedKernel).
+        services.AddScoped<IAuthorizationHandler, AdminRoleHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminAuthorizationResultHandler>();
+        services.AddAuthorization(o =>
+        {
+            foreach (var (policy, roles) in AdminPolicies.Roles)
+            {
+                o.AddPolicy(policy, p => p.RequireAuthenticatedUser().AddRequirements(new AdminRoleRequirement(roles)));
+            }
+        });
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         AuthEndpoints.Map(api);
         MeEndpoints.Map(api);
+        AdminUsersEndpoints.Map(api);
+    }
+
+    private sealed class UsersJobs : IRecurringJobsRegistration
+    {
+        public void Register(IRecurringJobManager jobs) =>
+            jobs.AddOrUpdate<UnlockExpiredAccountsJob>("users-unlock-expired", j => j.RunAsync(CancellationToken.None), "*/10 * * * *");
     }
 }
+
 
 internal sealed class SellerDirectory(AppDbContext db) : ISellerDirectory
 {
