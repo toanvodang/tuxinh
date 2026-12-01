@@ -48,6 +48,9 @@ export function AccountButton({ variant }: { variant: "header" | "drawer" }) {
             <Link href="/tai-khoan">Tài khoản ({me.displayName})</Link>
           </li>
           <li>
+            <Link href="/tin-cua-toi">Tin của tôi</Link>
+          </li>
+          <li>
             <Link href={`/shop/${me.username}`}>Trang shop của tôi</Link>
           </li>
           <li>
@@ -63,11 +66,19 @@ export function AccountButton({ variant }: { variant: "header" | "drawer" }) {
       <details className="account-menu only-desktop" ref={menu}>
         <summary className="account-btn" title="Tài khoản">
           <span className="avatar" aria-hidden="true">
-            {me.displayName.trim().charAt(0).toUpperCase()}
+            {me.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- ảnh 256px đã xử lý sẵn
+              <img src={me.avatarUrl} alt="" className="avatar-img" />
+            ) : (
+              me.displayName.trim().charAt(0).toUpperCase()
+            )}
           </span>
           <span>{me.displayName}</span>
         </summary>
         <div className="account-menu-panel">
+          <Link href="/tin-cua-toi" onClick={closeMenu}>
+            Tin của tôi
+          </Link>
           <Link href="/tai-khoan" onClick={closeMenu}>
             Tài khoản
           </Link>

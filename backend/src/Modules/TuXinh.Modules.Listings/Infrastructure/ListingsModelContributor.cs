@@ -73,6 +73,60 @@ internal sealed class ListingsModelContributor : IModelContributor
             b.HasIndex(x => new { x.ListingId, x.SortOrder });
         });
 
+        modelBuilder.Entity<ListingUpload>(b =>
+        {
+            b.ToTable("uploads", Schema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.StorageKey).HasMaxLength(200);
+            b.HasIndex(x => new { x.OwnerId, x.CreatedAt });
+            // Job dọn ảnh không được dùng: chỉ quét ảnh chưa gắn tin.
+            b.HasIndex(x => x.CreatedAt).HasFilter("listing_id IS NULL").HasDatabaseName("ix_uploads_orphans");
+        });
+
+        modelBuilder.Entity<ListingDraft>(b =>
+        {
+            b.ToTable("drafts", Schema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Data).HasColumnType("jsonb");
+            // Mỗi người: 1 nháp tin mới (listing_id NULL) + 1 nháp cho mỗi tin đang sửa.
+            b.HasIndex(x => new { x.OwnerId, x.ListingId }).IsUnique().AreNullsDistinct(false);
+            b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ListingVersion>(b =>
+        {
+            b.ToTable("listing_versions", Schema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+            b.Property(x => x.Action).HasMaxLength(20);
+            b.Property(x => x.Snapshot).HasColumnType("jsonb");
+            b.HasIndex(x => new { x.ListingId, x.Version }).IsUnique();
+            b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ListingCommitment>(b =>
+        {
+            b.ToTable("listing_commitments", Schema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+            b.Property(x => x.CommitmentVersion).HasMaxLength(20);
+            b.Property(x => x.Ip).HasMaxLength(45);
+            b.Property(x => x.UserAgent).HasMaxLength(300);
+            b.HasIndex(x => x.ListingId);
+            // Bằng chứng pháp lý: không xoá dây chuyền.
+            b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ListingBump>(b =>
+        {
+            b.ToTable("listing_bumps", Schema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+            b.HasIndex(x => new { x.UserId, x.At });
+            b.HasIndex(x => new { x.ListingId, x.At });
+            b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<ListingActivityHourly>(b =>
         {
             b.ToTable("listing_activity_hourly", Schema);

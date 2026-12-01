@@ -32,6 +32,11 @@ public sealed class ListingsModule : IModule
         services.AddScoped<ListingQueryParser>();
         services.AddScoped<ListingQueries>();
         services.AddScoped<ExpireListingsJob>();
+        services.AddScoped<SellerListingsService>();
+        services.AddScoped<CleanupOrphanUploadsJob>();
+        services.Configure<TurnstileOptions>(configuration.GetSection(TurnstileOptions.Section));
+        services.AddHttpClient("turnstile", c => c.Timeout = TimeSpan.FromSeconds(5));
+        services.AddScoped<ICaptchaVerifier, TurnstileVerifier>();
         services.AddSingleton<IRecurringJobsRegistration, ListingsJobs>();
         services.AddScoped<IDataSeeder, ListingsDemoSeeder>();
     }
@@ -106,6 +111,7 @@ public sealed class ListingsModule : IModule
             .RequireRateLimiting(RateLimitPolicies.Contact);
 
         MapSellers(api);
+        SellerEndpoints.Map(api);
     }
 
     private static void MapSellers(IEndpointRouteBuilder api) =>
@@ -120,8 +126,11 @@ public sealed class ListingsModule : IModule
 
     private sealed class ListingsJobs : IRecurringJobsRegistration
     {
-        public void Register(IRecurringJobManager jobs) =>
+        public void Register(IRecurringJobManager jobs)
+        {
             jobs.AddOrUpdate<ExpireListingsJob>("listings-expire", j => j.RunAsync(CancellationToken.None), "*/15 * * * *");
+            jobs.AddOrUpdate<CleanupOrphanUploadsJob>("listings-orphan-uploads", j => j.RunAsync(CancellationToken.None), Cron.Hourly);
+        }
     }
 }
 

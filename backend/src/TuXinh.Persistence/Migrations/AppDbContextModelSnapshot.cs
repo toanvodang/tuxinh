@@ -314,6 +314,10 @@ namespace TuXinh.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(5000)
@@ -518,6 +522,128 @@ namespace TuXinh.Persistence.Migrations
                     b.ToTable("listing_activity_hourly", "listings");
                 });
 
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingBump", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("listing_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_listing_bumps");
+
+                    b.HasIndex("ListingId", "At")
+                        .HasDatabaseName("ix_listing_bumps_listing_id_at");
+
+                    b.HasIndex("UserId", "At")
+                        .HasDatabaseName("ix_listing_bumps_user_id_at");
+
+                    b.ToTable("listing_bumps", "listings");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingCommitment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("CommitmentVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("commitment_version");
+
+                    b.Property<int>("ContentVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("content_version");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("ip");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("listing_id");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("user_agent");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_listing_commitments");
+
+                    b.HasIndex("ListingId")
+                        .HasDatabaseName("ix_listing_commitments_listing_id");
+
+                    b.ToTable("listing_commitments", "listings");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<Guid?>("ListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("listing_id");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_drafts");
+
+                    b.HasIndex("ListingId")
+                        .HasDatabaseName("ix_drafts_listing_id");
+
+                    b.HasIndex("OwnerId", "ListingId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_drafts_owner_id_listing_id");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerId", "ListingId"), false);
+
+                    b.ToTable("drafts", "listings");
+                });
+
             modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingImage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -528,6 +654,10 @@ namespace TuXinh.Persistence.Migrations
                     b.Property<int>("Height")
                         .HasColumnType("integer")
                         .HasColumnName("height");
+
+                    b.Property<long>("ImageHash")
+                        .HasColumnType("bigint")
+                        .HasColumnName("image_hash");
 
                     b.Property<bool>("IsCover")
                         .HasColumnType("boolean")
@@ -558,6 +688,106 @@ namespace TuXinh.Persistence.Migrations
                         .HasDatabaseName("ix_listing_images_listing_id_sort_order");
 
                     b.ToTable("listing_images", "listings");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingUpload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bytes");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("Hash")
+                        .HasColumnType("bigint")
+                        .HasColumnName("hash");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<Guid?>("ListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("listing_id");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id")
+                        .HasName("pk_uploads");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_uploads_orphans")
+                        .HasFilter("listing_id IS NULL");
+
+                    b.HasIndex("OwnerId", "CreatedAt")
+                        .HasDatabaseName("ix_uploads_owner_id_created_at");
+
+                    b.ToTable("uploads", "listings");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingVersion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ChangedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("listing_id");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_listing_versions");
+
+                    b.HasIndex("ListingId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_listing_versions_listing_id_version");
+
+                    b.ToTable("listing_versions", "listings");
                 });
 
             modelBuilder.Entity("TuXinh.Modules.Users.Domain.User", b =>
@@ -1141,6 +1371,35 @@ namespace TuXinh.Persistence.Migrations
                         .HasConstraintName("fk_listing_activity_hourly_listings_listing_id");
                 });
 
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingBump", b =>
+                {
+                    b.HasOne("TuXinh.Modules.Listings.Domain.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_listing_bumps_listings_listing_id");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingCommitment", b =>
+                {
+                    b.HasOne("TuXinh.Modules.Listings.Domain.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_listing_commitments_listings_listing_id");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingDraft", b =>
+                {
+                    b.HasOne("TuXinh.Modules.Listings.Domain.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_drafts_listings_listing_id");
+                });
+
             modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingImage", b =>
                 {
                     b.HasOne("TuXinh.Modules.Listings.Domain.Listing", null)
@@ -1149,6 +1408,16 @@ namespace TuXinh.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_listing_images_listings_listing_id");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingVersion", b =>
+                {
+                    b.HasOne("TuXinh.Modules.Listings.Domain.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_listing_versions_listings_listing_id");
                 });
 
             modelBuilder.Entity("TuXinh.Modules.Users.Domain.UserAuditEntry", b =>

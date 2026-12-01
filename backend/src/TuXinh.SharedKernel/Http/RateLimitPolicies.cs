@@ -17,4 +17,7 @@ public static class RateLimitPolicies
 
     /// <summary>Xem SĐT người bán: 30/phút, đếm theo tài khoản nếu đã đăng nhập, theo IP nếu là khách.</summary>
     public const string Contact = "contact";
+
+    /// <summary>Thao tác ghi của người đã đăng nhập (tải ảnh, đăng/sửa tin, làm mới...): 60/phút theo tài khoản.</summary>
+    public const string UserWrite = "user-write";
 }

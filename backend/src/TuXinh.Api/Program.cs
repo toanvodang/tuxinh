@@ -6,7 +6,6 @@ using TuXinh.Modules.Listings;
 using TuXinh.Modules.Users;
 using TuXinh.Persistence;
 using TuXinh.SharedKernel.Modules;
-using TuXinh.SharedKernel.Storage;
 
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger();
 
@@ -25,7 +24,6 @@ try
     });
 
     builder.Services.AddPersistence(builder.Configuration);
-    builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.Section));
     builder.Services.AddMemoryCache();
     builder.Services.AddHybridCache(); // Nhiều server: thêm AddStackExchangeRedisCache(...), HybridCache tự dùng làm tầng 2.
     builder.Services.AddProblemDetails();

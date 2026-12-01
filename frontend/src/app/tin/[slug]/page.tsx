@@ -222,7 +222,12 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
 
             <section className="seller-card" aria-label="Người bán">
               <div className="avatar" aria-hidden="true">
-                {listing.seller.displayName.trim().charAt(0).toUpperCase()}
+                {listing.seller.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- ảnh 256px đã xử lý sẵn
+                  <img src={listing.seller.avatarUrl} alt="" className="avatar-img" loading="lazy" />
+                ) : (
+                  listing.seller.displayName.trim().charAt(0).toUpperCase()
+                )}
               </div>
               <div className="info">
                 <p className="name">{listing.seller.displayName}</p>

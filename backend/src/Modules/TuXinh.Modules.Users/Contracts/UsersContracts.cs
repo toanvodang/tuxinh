@@ -31,3 +31,12 @@ public interface ISellerDirectory
 
 /// <summary>Phone null: người bán chọn ẩn số (ShowPhone = false) hoặc chưa khai báo.</summary>
 public sealed record SellerContact(string? Phone, string? ZaloUrl);
+
+/// <summary>Điều kiện đăng tin của một tài khoản (mục 6.4, 6.7).</summary>
+/// <param name="HasPendingConsents">Điều khoản/quy chế đã đổi phiên bản mà người dùng chưa đồng ý lại.</param>
+public sealed record PosterStatus(bool Active, bool EmailVerified, bool PhoneVerified, bool HasPendingConsents);
+
+public interface IPosterDirectory
+{
+    Task<PosterStatus?> GetAsync(Guid userId, CancellationToken ct);
+}

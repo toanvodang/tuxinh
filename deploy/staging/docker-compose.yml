@@ -43,6 +43,12 @@ services:
       Database__MigrateOnStartup: "true"
       Database__SeedDemoData: "true"
       Storage__PublicBaseUrl: ${IMAGE_BASE_URL:-}
+      # Kho ảnh Cloudflare R2 (API S3). Bucket tạo bằng tay trên Cloudflare, gắn tên miền IMAGE_BASE_URL.
+      Storage__ServiceUrl: ${R2_ENDPOINT:-}
+      Storage__Bucket: ${R2_BUCKET:-tuxinh-images}
+      Storage__AccessKey: ${R2_ACCESS_KEY_ID:-}
+      Storage__SecretKey: ${R2_SECRET_ACCESS_KEY:-}
+      Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}
       Cors__AllowedOrigins__0: https://staging.${DOMAIN}
       # Đăng nhập (mốc 3). Web staging.<DOMAIN> và API api-staging.<DOMAIN> cùng tên miền gốc → cookie SameSite=Lax dùng được.
       Auth__Jwt__SigningKey: ${JWT_SIGNING_KEY:?Thiếu JWT_SIGNING_KEY trong .env}

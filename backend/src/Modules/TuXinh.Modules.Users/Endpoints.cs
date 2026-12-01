@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using TuXinh.Modules.Users.Application;
 using TuXinh.SharedKernel.Auth;
@@ -118,6 +119,15 @@ internal static class MeEndpoints
 
         me.MapDelete("/logins/{provider}", (string provider, HttpContext http, MeService s, CancellationToken ct) => s.UnlinkAsync(Id(http), provider, ct))
             .WithName("UnlinkLogin");
+
+        me.MapPost("/avatar", (IFormFile? file, HttpContext http, MeService s, CancellationToken ct) => s.UploadAvatarAsync(Id(http), file, ct))
+            .WithName("UploadAvatar")
+            .DisableAntiforgery() // chống CSRF bằng header X-Requested-With (middleware chung)
+            .WithMetadata(new RequestSizeLimitAttribute(12 * 1024 * 1024))
+            .RequireRateLimiting(RateLimitPolicies.UserWrite);
+
+        me.MapDelete("/avatar", (HttpContext http, MeService s, CancellationToken ct) => s.DeleteAvatarAsync(Id(http), ct))
+            .WithName("DeleteAvatar");
 
         me.MapPost("/consents", (AcceptConsentsRequest body, HttpContext http, MeService s, CancellationToken ct) => s.AcceptConsentsAsync(Id(http), body, ct))
             .WithName("AcceptConsents");

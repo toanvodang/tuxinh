@@ -22,5 +22,11 @@
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.15" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <!-- Kho ảnh: API S3 (Cloudflare R2 production, SeaweedFS máy dev). -->
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.3" />
+    <!-- Xử lý ảnh bằng libvips: nhanh, ít RAM (giải mã thu nhỏ ngay lúc đọc). Chỉ kéo thư viện native cho Windows (dev) và Linux (Docker). -->
+    <PackageVersion Include="NetVips" Version="3.2.0" />
+    <PackageVersion Include="NetVips.Native.win-x64" Version="8.18.8" />
+    <PackageVersion Include="NetVips.Native.linux-x64" Version="8.18.8" />
   </ItemGroup>
 </Project>

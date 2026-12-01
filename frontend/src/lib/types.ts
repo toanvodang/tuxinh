@@ -177,3 +177,58 @@ export type AuditEntry = {
 };
 
 export type AuditPage = { items: AuditEntry[]; nextBefore: number | null };
+
+// ---- Đăng tin / quản lý tin (người bán) ----
+
+export type Ward = { code: string; provinceCode: string; name: string; slug: string; latitude: number; longitude: number };
+
+export type UploadedImage = { id: string; url: string; thumbUrl: string; width: number; height: number };
+
+export type ListingInput = {
+  categorySlug: string | null;
+  title: string | null;
+  description: string | null;
+  price: number | null;
+  isNegotiable: boolean;
+  attributes: Record<string, string | string[] | number | null>;
+  wardCode: string | null;
+  youtubeUrl: string | null;
+  imageIds: string[];
+};
+
+export type EditableListing = {
+  seq: number;
+  slug: string;
+  status: string;
+  statusReason: string | null;
+  data: ListingInput;
+  provinceCode: string;
+  images: UploadedImage[];
+  draft: { data: unknown; updatedAt: string } | null;
+};
+
+export type SubmitResult = { seq: number; slug: string; status: string };
+
+export type DuplicateInfo = { seq: number; slug: string; title: string; status: string; nextBumpAt: string | null };
+
+export type MyListingItem = {
+  seq: number;
+  slug: string;
+  title: string;
+  price: number;
+  isNegotiable: boolean;
+  status: "Active" | "Pending" | "Hidden" | "Sold" | "Expired" | "Rejected" | "Removed";
+  statusReason: string | null;
+  coverUrl: string | null;
+  views: number;
+  favorites: number;
+  contacts: number;
+  bumpedAt: string;
+  expiresAt: string | null;
+  nextBumpAt: string | null;
+  updatedAt: string;
+};
+
+export type SellerQuota = { postedToday: number; dailyLimit: number; bumpsToday: number; bumpDailyLimit: number; bumpCooldownHours: number };
+
+export type MyListingsPage = { items: MyListingItem[]; counts: Record<string, number>; quota: SellerQuota };

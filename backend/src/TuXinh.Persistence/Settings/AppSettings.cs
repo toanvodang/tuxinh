@@ -89,6 +89,15 @@ public static class SettingKeys
     public const string LegalTermsVersion = "legal.terms_version";
     public const string LegalRulesVersion = "legal.rules_version";
     public const string LegalPrivacyVersion = "legal.privacy_version";
+
+    /// <summary>Mức xác thực tối thiểu để được đăng tin (mục 6.4): "none" | "email" | "phone". Mặc định "email".</summary>
+    public const string MinVerificationToPost = "listing.min_verification";
+
+    /// <summary>Đóng dấu logo mờ góc ảnh tin (mục 4.2). Chỉ áp dụng cho ảnh tải lên sau khi bật.</summary>
+    public const string Watermark = "listing.watermark";
+
+    /// <summary>Phiên bản lời cam kết khi đăng tin (mục 4.5). Đổi nội dung cam kết → tăng phiên bản.</summary>
+    public const string ListingCommitmentVersion = "listing.commitment_version";
 }
 
 public sealed record DailyLimitSetting(int Basic, int PhoneVerified);
@@ -118,6 +127,9 @@ internal sealed class PlatformSeeder(TimeProvider clock) : IDataSeeder
             [SettingKeys.LegalTermsVersion] = "\"1\"",
             [SettingKeys.LegalRulesVersion] = "\"1\"",
             [SettingKeys.LegalPrivacyVersion] = "\"1\"",
+            [SettingKeys.MinVerificationToPost] = "\"email\"",
+            [SettingKeys.Watermark] = "false",
+            [SettingKeys.ListingCommitmentVersion] = "\"1\"",
         };
 
         var existing = await db.Set<AppSetting>().Select(s => s.Key).ToListAsync(ct);

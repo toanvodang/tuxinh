@@ -18,7 +18,7 @@ Web rao vặt thời trang nữ đã qua sử dụng, giai đoạn 1 (miễn ph�
 Cần: .NET SDK 10, Node 22 (tối thiểu 20.9), Docker Desktop.
 
 ```bash
-docker compose up -d                                  # PostgreSQL+PostGIS, Mailpit
+docker compose up -d                                  # PostgreSQL+PostGIS, SeaweedFS (kho ảnh S3), Mailpit
 cd backend && dotnet run --project src/TuXinh.Api     # http://localhost:5080 — tự migrate + seed dữ liệu mẫu
 cd frontend && npm install && npm run dev             # http://localhost:3000
 ```
@@ -26,6 +26,7 @@ cd frontend && npm install && npm run dev             # http://localhost:3000
 - Tài liệu API (dev): http://localhost:5080/scalar
 - Bảng theo dõi job Hangfire (dev): http://localhost:5080/jobs
 - Email gửi đi (dev): http://localhost:8025
+- Kho ảnh (dev, SeaweedFS): http://localhost:8333/tuxinh-images/... — bucket tự tạo lúc API khởi động
 
 - Mở web bằng **http://localhost:3000** (không dùng 127.0.0.1): cookie đăng nhập do API `localhost:5080` đặt chỉ được gửi khi web cũng là `localhost`.
 - Tài khoản mẫu: email `shop-thao-vy@example.com` (5 người bán còn lại tương tự, xem `UsersDemoSeeder`), mật khẩu `tuxinh123`.
@@ -92,6 +93,12 @@ CI báo lỗi nếu đổi model mà quên tạo migration.
   Request ghi có cookie phải kèm header `X-Requested-With` (chống CSRF). Sai mật khẩu 5 lần → khoá 15 phút. Mật khẩu PBKDF2 (ASP.NET Core Identity).
   Đăng xuất từ xa / đổi mật khẩu có hiệu lực ngay (kiểm phiên mỗi request, nhớ 30 giây). Facebook/Zalo theo OAuth code + PKCE, state trong cookie mã hoá 10 phút;
   chỉ tự gắn Facebook vào tài khoản có sẵn khi email tài khoản đó đã xác thực.
+- Ảnh tải lên (mục 4.2): trình duyệt thu nhỏ còn ≤ 2000 px trước khi gửi; server (libvips) xoay theo EXIF rồi encode lại từ điểm ảnh
+  → mọi EXIF/GPS bị bỏ, 3 cỡ WebP (300/800/1200 px), chặn file không phải ảnh / "bom ảnh" > 50 MP, xử lý tối đa N/2 ảnh cùng lúc.
+  Key ảnh không bao giờ bị ghi đè nên cache CDN vĩnh viễn. Ảnh tải lên mà không đăng sau 3 ngày bị job dọn.
+- Đăng tin: kiểm tra lại mọi trường ở server (thuộc tính đúng danh mục, giá trị trong danh sách), chặn tin trùng (tiêu đề gần giống
+  bằng trigram, hoặc ảnh gần trùng bằng dHash), giới hạn tin/ngày theo mức tài khoản, mức xác thực tối thiểu, captcha Turnstile (nếu cấu hình),
+  bằng chứng cam kết (IP, trình duyệt, phiên bản) và lịch sử mọi phiên bản tin (mục 4.5, 4.6).
 - Nhật ký tài khoản (đăng nhập, đổi thông tin cũ → mới, thiết bị) và bằng chứng đồng ý điều khoản theo phiên bản (mục 6.7, 6.8).
 - Bí mật chỉ đặt trong biến môi trường (`.env`, không commit). Mẫu: `.env.example`.
 - CI quét lỗ hổng gói NuGet và npm.
@@ -120,7 +127,7 @@ Production (dự kiến):
 | 1 | Khung dự án, DB, design token, trang chủ / danh sách / chi tiết, dữ liệu mẫu | **Xong, đã chạy thử với PostgreSQL thật** (chưa thử trên trình duyệt thật) |
 | 2 | Bộ lọc đầy đủ (đếm kết quả trước khi áp dụng), gợi ý từ khoá, chịu lỗi gõ, lưu tìm kiếm | Chưa làm |
 | 3 | Đăng ký/đăng nhập (email, Facebook, Zalo), JWT + refresh token, hồ sơ, trang người bán, đồng ý điều khoản | **Xong phần code**, đã thử API bằng curl với PostgreSQL + Mailpit thật; chưa thử trên trình duyệt thật, Facebook/Zalo chưa thử (cần App ID). Chưa làm: ảnh đại diện (mốc 4), OTP SĐT, xuất/xoá dữ liệu cá nhân |
-| 4 | Đăng tin, xử lý ảnh, chặn tin trùng, giới hạn tin/ngày, làm mới tin | Chưa làm |
+| 4 | Đăng tin, xử lý ảnh, chặn tin trùng, giới hạn tin/ngày, làm mới tin | **Xong phần code**, API đã thử bằng curl với PostgreSQL + SeaweedFS thật; giao diện chưa thử trên trình duyệt thật. Chưa làm: email nhắc trước 3 ngày hết hạn (gộp vào email mốc 6), bật/tắt logo mờ trên trang quản trị (mốc 5, hiện chỉnh trong bảng `platform.settings`) |
 | 5 | Quản trị: duyệt tin, từ khoá cấm, báo cáo, nhật ký, cấu hình, 2FA, văn bản pháp lý | Chưa làm |
 | 6 | Yêu thích, theo dõi, thông báo, email gộp, chặn người dùng, dashboard, GA4 | Chưa làm |
 

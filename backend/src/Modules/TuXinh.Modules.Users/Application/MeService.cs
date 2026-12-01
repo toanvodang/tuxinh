@@ -5,6 +5,7 @@ using TuXinh.Modules.Catalog.Contracts;
 using TuXinh.Modules.Users.Domain;
 using TuXinh.Persistence;
 using TuXinh.SharedKernel.Auth;
+using TuXinh.SharedKernel.Storage;
 
 namespace TuXinh.Modules.Users.Application;
 
@@ -40,8 +41,12 @@ internal sealed class MeService(
     ICatalogReader catalog,
     IPasswordHasher<User> hasher,
     Infrastructure.SessionValidator sessions,
+    IFileStorage storage,
+    IImageProcessor images,
     TimeProvider clock)
 {
+    private const long MaxAvatarBytes = 10 * 1024 * 1024;
+
     private const int AuditPageSize = 30;
 
     public async Task<IResult> UpdateProfileAsync(Guid userId, UpdateProfileRequest body, CancellationToken ct)
@@ -311,6 +316,68 @@ internal sealed class MeService(
         }
 
         return TypedResults.Ok(await me.GetAsync(userId, ct));
+    }
+
+    /// <summary>Ảnh đại diện (mục 6.2): cắt vuông, 256 px WebP, đã xoá EXIF. Mỗi lần đổi là một file mới (cache CDN vĩnh viễn).</summary>
+    public async Task<IResult> UploadAvatarAsync(Guid userId, IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0 || file.Length > MaxAvatarBytes)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["file"] = ["Chọn ảnh tối đa 10 MB."] });
+        }
+
+        byte[] bytes;
+        await using (var stream = file.OpenReadStream())
+        using (var buffer = new MemoryStream((int)file.Length))
+        {
+            await stream.CopyToAsync(buffer, ct);
+            bytes = buffer.ToArray();
+        }
+
+        byte[] webp;
+        try
+        {
+            webp = await images.ProcessAvatarAsync(bytes, ct);
+        }
+        catch (InvalidImageException ex)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["file"] = [ex.Message] });
+        }
+
+        var key = $"a/{userId:N}/{Guid.CreateVersion7():N}.webp";
+        await storage.PutAsync(key, webp, "image/webp", ct);
+
+        var user = await db.Set<User>().FirstAsync(u => u.Id == userId, ct);
+        var old = user.AvatarUrl;
+        user.AvatarUrl = storage.GetPublicUrl(key);
+        audit.Add(userId, AuditActions.ProfileChanged, "avatar", old is null ? null : "ảnh cũ", "ảnh mới");
+        await db.SaveChangesAsync(ct);
+        await DeleteOwnAvatarAsync(old, ct);
+        return TypedResults.Ok(await me.GetAsync(userId, ct));
+    }
+
+    public async Task<IResult> DeleteAvatarAsync(Guid userId, CancellationToken ct)
+    {
+        var user = await db.Set<User>().FirstAsync(u => u.Id == userId, ct);
+        if (user.AvatarUrl is { } old)
+        {
+            user.AvatarUrl = null;
+            audit.Add(userId, AuditActions.ProfileChanged, "avatar", "ảnh cũ", null);
+            await db.SaveChangesAsync(ct);
+            await DeleteOwnAvatarAsync(old, ct);
+        }
+
+        return TypedResults.Ok(await me.GetAsync(userId, ct));
+    }
+
+    /// <summary>Chỉ xoá file nằm trong kho ảnh của mình (ảnh đại diện cũ có thể là link ngoài).</summary>
+    private async Task DeleteOwnAvatarAsync(string? url, CancellationToken ct)
+    {
+        var prefix = storage.GetPublicUrl(string.Empty);
+        if (url is not null && url.StartsWith(prefix, StringComparison.Ordinal) && url.Length > prefix.Length)
+        {
+            await storage.DeleteAsync([url[prefix.Length..]], ct);
+        }
     }
 
     private static string Bool(bool value) => value ? "on" : "off";

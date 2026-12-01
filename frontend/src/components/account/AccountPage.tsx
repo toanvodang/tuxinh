@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError, apiFetch, externalLoginUrl, loadMe, logout, setMe, useMe } from "@/lib/client";
+import { ApiError, apiFetch, apiUpload, externalLoginUrl, loadMe, logout, setMe, useMe } from "@/lib/client";
 import type { AuditEntry, AuditPage, LoginProvider, Me, Province, SessionInfo } from "@/lib/types";
 import { ProvinceCombobox } from "../ProvinceCombobox";
 import { Field } from "./AuthForms";
@@ -54,7 +54,12 @@ export function AccountPage({ provinces, notice }: { provinces: Province[]; noti
     <div className="account-layout">
       <div className="account-head">
         <div className="avatar" aria-hidden="true">
-          {me.displayName.trim().charAt(0).toUpperCase()}
+          {me.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- ảnh 256px đã xử lý sẵn
+            <img src={me.avatarUrl} alt="" className="avatar-img" />
+          ) : (
+            me.displayName.trim().charAt(0).toUpperCase()
+          )}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h1>{me.displayName}</h1>
@@ -239,6 +244,7 @@ function ProfileSection({ me, provinces }: { me: Me; provinces: Province[] }) {
   return (
     <section className="account-section">
       <h2>Hồ sơ người bán</h2>
+      <AvatarPicker me={me} />
       <form className="form-stack" onSubmit={submit} noValidate>
         <Message value={message} />
         <Field id="displayName" label="Tên hiển thị" error={errors.displayName}>
@@ -278,6 +284,46 @@ function ProfileSection({ me, provinces }: { me: Me; provinces: Province[] }) {
         </div>
       </form>
     </section>
+  );
+}
+
+function AvatarPicker({ me }: { me: Me }) {
+  const { busy, errors, run, message } = useAction();
+  return (
+    <div className="form-row" style={{ marginBottom: 16 }}>
+      <span className="label">Ảnh đại diện</span>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div className="avatar" aria-hidden="true">
+          {me.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- ảnh 256px đã xử lý sẵn
+            <img src={me.avatarUrl} alt="" className="avatar-img" />
+          ) : (
+            me.displayName.trim().charAt(0).toUpperCase()
+          )}
+        </div>
+        <label className="btn btn-outline">
+          {busy ? "Đang tải…" : me.avatarUrl ? "Đổi ảnh" : "Chọn ảnh"}
+          <input
+            type="file"
+            accept="image/*"
+            hidden
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void run(async () => setMe(await apiUpload<Me>("/me/avatar", file, file.name)));
+            }}
+          />
+        </label>
+        {me.avatarUrl && (
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void run(async () => setMe(await apiFetch<Me>("/me/avatar", { method: "DELETE" })))}>
+            Gỡ ảnh
+          </button>
+        )}
+      </div>
+      <Message value={message} />
+      {errors.file && <p className="field-error">{errors.file}</p>}
+    </div>
   );
 }
 
@@ -595,6 +641,7 @@ const FIELD_LABELS: Record<string, string> = {
   zaloUrl: "Link Zalo",
   provinceCode: "Khu vực",
   email: "Email",
+  avatar: "Ảnh đại diện",
   showPhone: "Hiện SĐT",
   ...DOC_LABELS,
 };

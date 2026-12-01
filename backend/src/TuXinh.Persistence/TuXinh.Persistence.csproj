@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\TuXinh.SharedKernel\TuXinh.SharedKernel.csproj" />
   </ItemGroup>
@@ -8,6 +8,10 @@
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Hangfire.AspNetCore" />
     <PackageReference Include="Hangfire.PostgreSql" />
+    <PackageReference Include="AWSSDK.S3" />
+    <PackageReference Include="NetVips" />
+    <PackageReference Include="NetVips.Native.win-x64" />
+    <PackageReference Include="NetVips.Native.linux-x64" />
   </ItemGroup>
 </Project>
 

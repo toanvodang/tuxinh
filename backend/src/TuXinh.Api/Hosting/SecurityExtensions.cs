@@ -96,6 +96,16 @@ internal static class SecurityExtensions
                         SegmentsPerWindow = 6,
                     }));
 
+            o.AddPolicy(RateLimitPolicies.UserWrite, http =>
+                RateLimitPartition.GetSlidingWindowLimiter(
+                    http.User.UserId() is { } userId ? $"u:{userId}" : $"ip:{ClientKey(http)}",
+                    _ => new SlidingWindowRateLimiterOptions
+                    {
+                        PermitLimit = 60,
+                        Window = TimeSpan.FromMinutes(1),
+                        SegmentsPerWindow = 6,
+                    }));
+
             o.AddPolicy(RateLimitPolicies.Sensitive, http =>
                 RateLimitPartition.GetSlidingWindowLimiter(ClientKey(http), _ => new SlidingWindowRateLimiterOptions
                 {

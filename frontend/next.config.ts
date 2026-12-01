@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
-const imageUrl = process.env.NEXT_PUBLIC_IMAGE_URL ?? "http://localhost:9000";
+// Kho ảnh: dev là SeaweedFS (localhost:8333), production là tên miền ảnh trên Cloudflare R2.
+const imageUrl = process.env.NEXT_PUBLIC_IMAGE_URL ?? "http://localhost:8333";
+// Cloudflare Turnstile (captcha khi đăng tin): script + khung thử thách.
+const turnstile = "https://challenges.cloudflare.com";
 
 /**
  * Content-Security-Policy.
@@ -11,12 +14,12 @@ const imageUrl = process.env.NEXT_PUBLIC_IMAGE_URL ?? "http://localhost:9000";
  */
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
+  `script-src 'self' 'unsafe-inline' ${turnstile}` + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${imageUrl} https://i.ytimg.com`,
   "font-src 'self'",
   `connect-src 'self' ${apiUrl}`,
-  "frame-src https://www.youtube-nocookie.com",
+  `frame-src https://www.youtube-nocookie.com ${turnstile}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

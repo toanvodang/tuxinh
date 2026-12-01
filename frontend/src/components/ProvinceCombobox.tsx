@@ -14,7 +14,20 @@ const compact = (s: string) => s.replace(/[^a-z0-9]/g, "");
  * Chọn tỉnh/thành bằng cách gõ: "ha noi", "hcm", "da nang" đều ra (không dấu, viết tắt TP.HCM).
  * Combobox theo chuẩn ARIA (phím ↑ ↓ Enter Esc). Trước khi JS chạy: hiện <select> thường để vẫn lọc được.
  */
-export function ProvinceCombobox({ provinces, defaultValue, id }: { provinces: Province[]; defaultValue?: string; id: string }) {
+export function ProvinceCombobox({
+  provinces,
+  defaultValue,
+  id,
+  emptyLabel = "Toàn quốc",
+  onChange,
+}: {
+  provinces: Province[];
+  defaultValue?: string;
+  id: string;
+  /** Chữ khi chưa chọn tỉnh: "Toàn quốc" (bộ lọc) hoặc "Chọn tỉnh/thành" (form đăng tin). */
+  emptyLabel?: string;
+  onChange?: (code: string | null) => void;
+}) {
   const isClient = useSyncExternalStore(
     subscribeNoop,
     () => true,
@@ -66,7 +79,7 @@ export function ProvinceCombobox({ provinces, defaultValue, id }: { provinces: P
     return (
       <div className="select-wrap">
         <select id={id} name="province" className="field" defaultValue={defaultValue ?? ""}>
-          <option value="">Toàn quốc</option>
+          <option value="">{emptyLabel}</option>
           {provinces.map((p) => (
             <option key={p.code} value={p.code}>
               {p.name}
@@ -81,6 +94,7 @@ export function ProvinceCombobox({ provinces, defaultValue, id }: { provinces: P
     setSelected(p);
     setQuery(p?.name ?? "");
     setOpen(false);
+    onChange?.(p?.code ?? null);
     // Ô ẩn đổi giá trị không phát sự kiện "change": tự gửi form nếu đang ở chế độ lọc ngay.
     const form = input.current?.form;
     if (form?.dataset.autosubmit === "true") {
@@ -121,7 +135,7 @@ export function ProvinceCombobox({ provinces, defaultValue, id }: { provinces: P
         aria-autocomplete="list"
         aria-activedescendant={open && options[active] !== undefined ? `${listId}-${active}` : undefined}
         autoComplete="off"
-        placeholder="Toàn quốc"
+        placeholder={emptyLabel}
         title="Gõ tên tỉnh/thành, kể cả tên cũ (vd: Bình Dương, Sài Gòn)"
         value={query}
         onFocus={(e) => {
@@ -162,7 +176,7 @@ export function ProvinceCombobox({ provinces, defaultValue, id }: { provinces: P
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(p)}
             >
-              {p?.name ?? "Toàn quốc"}
+              {p?.name ?? emptyLabel}
               {p && hints.has(p.code) && <span className="combobox-hint">· {hints.get(p.code)}</span>}
             </li>
           ))}

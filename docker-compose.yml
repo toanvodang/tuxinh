@@ -1,4 +1,4 @@
-# Môi trường chạy trên máy dev: PostgreSQL + PostGIS, Mailpit (xem email gửi đi).
+# Môi trường chạy trên máy dev: PostgreSQL + PostGIS, SeaweedFS (kho ảnh S3), Mailpit (xem email gửi đi).
 # Chạy:  docker compose up -d
 # API:   cd backend && dotnet run --project src/TuXinh.Api   (tự migrate + seed dữ liệu mẫu)
 # Web:   cd frontend && npm run dev
@@ -20,8 +20,16 @@ services:
       interval: 5s
       retries: 10
 
-  # Kho ảnh S3 trên máy dev: MinIO đã ngừng phát hành image miễn phí (Docker Hub, quay.io đều bị chặn, 11/2026).
-  # Chọn kho S3 thay thế ở mốc 4 (đăng tin có ảnh); mốc 1 chưa cần.
+  # Kho ảnh S3 trên máy dev (production: Cloudflare R2, cùng API S3). MinIO đã ngừng phát hành image miễn phí (11/2026)
+  # nên dùng SeaweedFS (Apache 2.0). Không cấu hình tài khoản S3 = không bắt xác thực: chỉ chấp nhận được vì cổng
+  # chỉ mở trên 127.0.0.1. Ảnh xem trực tiếp: http://localhost:8333/tuxinh-images/<key>
+  storage:
+    image: chrislusf/seaweedfs:4.56
+    command: server -dir=/data -s3 -s3.port=8333 -master.volumeSizeLimitMB=256 -volume.max=0
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - storage-data:/data
 
   mail:
     image: axllent/mailpit:latest
@@ -31,3 +39,4 @@ services:
 
 volumes:
   db-data:
+  storage-data:

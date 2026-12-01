@@ -7,7 +7,9 @@ using TuXinh.Persistence.Email;
 using TuXinh.Persistence.Jobs;
 using TuXinh.Persistence.Outbox;
 using TuXinh.Persistence.Settings;
+using TuXinh.Persistence.Storage;
 using TuXinh.SharedKernel.Email;
+using TuXinh.SharedKernel.Storage;
 
 namespace TuXinh.Persistence;
 
@@ -49,6 +51,12 @@ public static class PersistenceServiceCollectionExtensions
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
         services.AddScoped<IEmailQueue, HangfireEmailQueue>();
         services.AddScoped<SendEmailJob>();
+
+        services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section));
+        services.AddSingleton<S3FileStorage>();
+        services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<S3FileStorage>());
+        services.AddSingleton<IImageProcessor, VipsImageProcessor>();
+        services.AddHostedService<StorageBucketInitializer>();
 
         services.AddScoped<OutboxDispatcher>();
         services.AddScoped<IAppSettings, AppSettings>();

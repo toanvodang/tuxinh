@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 
 // Các trang thuộc mốc sau. Đặt sẵn để link trong giao diện không bị 404; không cho index.
 const PAGES: Record<string, { title: string; note: string }> = {
-  "dang-tin": { title: "Đăng tin", note: "Đăng tin từng bước, chụp ảnh từ camera, tự lưu nháp — mốc 4." },
   "yeu-thich": { title: "Tin đã lưu", note: "Lưu tin yêu thích, theo dõi người bán — mốc 6." },
   "thong-bao": { title: "Thông báo", note: "Chuông thông báo và email gộp theo ngày — mốc 6." },
   "dieu-khoan": { title: "Điều khoản sử dụng", note: "Nội dung do luật sư soạn, có quản lý phiên bản — mốc 5." },

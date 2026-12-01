@@ -32,6 +32,7 @@ public sealed class UsersModule : IModule
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.Section));
         services.AddSingleton<IModelContributor, UsersModelContributor>();
         services.AddScoped<ISellerDirectory, SellerDirectory>();
+        services.AddScoped<IPosterDirectory, PosterDirectory>();
         services.AddScoped<IDataSeeder, UsersDemoSeeder>();
 
         services.AddHttpContextAccessor();
@@ -128,8 +129,22 @@ internal sealed class SellerDirectory(AppDbContext db) : ISellerDirectory
                 u.Id, u.DisplayName, u.Username, u.AvatarUrl, u.PhoneVerifiedAt != null, u.IsFoundingSeller, u.CreatedAt, u.Bio, u.ProvinceCode));
 }
 
+internal sealed class PosterDirectory(AppDbContext db, ConsentService consents) : IPosterDirectory
+{
+    public async Task<PosterStatus?> GetAsync(Guid userId, CancellationToken ct)
+    {
+        var u = await db.Set<User>().AsNoTracking()
+            .Where(x => x.Id == userId)
+            .Select(x => new { x.Status, Email = x.EmailVerifiedAt != null, Phone = x.PhoneVerifiedAt != null })
+            .FirstOrDefaultAsync(ct);
+        return u is null
+            ? null
+            : new PosterStatus(u.Status == UserStatus.Active, u.Email, u.Phone, (await consents.PendingAsync(userId, ct)).Count > 0);
+    }
+}
+
 /// <summary>Người bán mẫu, chỉ ở Development. Mật khẩu chung <see cref="DemoPassword"/> để thử đăng nhập.</summary>
-internal sealed class UsersDemoSeeder(TimeProvider clock, IPasswordHasher<User> hasher) : IDataSeeder
+internal sealed class UsersDemoSeeder(TimeProvider clock, IPasswordHasher<User> hasher, ConsentService consents) : IDataSeeder
 {
     public const string DemoPassword = "tuxinh123";
 
@@ -153,6 +168,7 @@ internal sealed class UsersDemoSeeder(TimeProvider clock, IPasswordHasher<User> 
                 .ToListAsync(ct);
             noPassword.ForEach(u => u.PasswordHash = hasher.HashPassword(u, DemoPassword));
             await db.SaveChangesAsync(ct);
+            await AddDemoConsentsAsync(db, ct);
             return;
         }
 
@@ -183,6 +199,24 @@ internal sealed class UsersDemoSeeder(TimeProvider clock, IPasswordHasher<User> 
             };
             user.PasswordHash = hasher.HashPassword(user, DemoPassword);
             db.Add(user);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await AddDemoConsentsAsync(db, ct);
+    }
+
+    /// <summary>Người bán mẫu coi như đã đồng ý điều khoản phiên bản hiện hành (để thử đăng tin ngay).</summary>
+    private async Task AddDemoConsentsAsync(AppDbContext db, CancellationToken ct)
+    {
+        var demoIds = await db.Set<User>().Where(u => u.Email != null && u.Email.EndsWith("@example.com")).Select(u => u.Id).ToListAsync(ct);
+        var versions = await consents.CurrentVersionsAsync(ct);
+        var now = clock.GetUtcNow();
+        foreach (var id in demoIds)
+        {
+            foreach (var pending in await consents.PendingAsync(id, ct))
+            {
+                db.Add(new UserConsent(id, pending.Document, versions[pending.Document], now, null, "demo-seed"));
+            }
         }
 
         await db.SaveChangesAsync(ct);

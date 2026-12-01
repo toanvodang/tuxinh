@@ -42,7 +42,12 @@ export default async function ShopPage({ params }: PageProps<"/shop/[username]">
     <div className="container">
       <section className="shop-head" aria-label="Người bán">
         <div className="avatar" aria-hidden="true">
-          {seller.displayName.trim().charAt(0).toUpperCase()}
+          {seller.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- ảnh 256px đã xử lý sẵn
+            <img src={seller.avatarUrl} alt="" className="avatar-img" />
+          ) : (
+            seller.displayName.trim().charAt(0).toUpperCase()
+          )}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h1>{seller.displayName}</h1>

@@ -18,6 +18,8 @@ export type Problem = {
   title: string;
   code?: string;
   errors?: Record<string, string[]>;
+  /** Trường riêng theo lỗi, vd duplicate (tin trùng), nextBumpAt (chưa tới lượt làm mới). */
+  [extra: string]: unknown;
 };
 
 export class ApiError extends Error {
@@ -66,15 +68,18 @@ async function refreshSession(): Promise<boolean> {
 async function toProblem(res: Response): Promise<Problem> {
   try {
     const body = (await res.json()) as Partial<Problem>;
-    return { status: res.status, title: body.title ?? "Có lỗi xảy ra, vui lòng thử lại.", code: body.code, errors: body.errors };
+    return { ...body, status: res.status, title: body.title ?? "Có lỗi xảy ra, vui lòng thử lại." };
   } catch {
     return { status: res.status, title: res.status === 429 ? "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút." : "Có lỗi xảy ra, vui lòng thử lại." };
   }
 }
 
 /** Trả JSON (hoặc null với 204). Lỗi → ném ApiError có title tiếng Việt từ API. */
-export async function apiFetch<T>(path: string, init: { method?: string; body?: unknown; retry?: boolean } = {}): Promise<T> {
-  const { method = "GET", body, retry = true } = init;
+export async function apiFetch<T>(
+  path: string,
+  init: { method?: string; body?: unknown; retry?: boolean; keepalive?: boolean } = {},
+): Promise<T> {
+  const { method = "GET", body, retry = true, keepalive = false } = init;
   let res: Response;
   try {
     res = await fetch(`${API_URL}/api/v1${path}`, {
@@ -86,6 +91,8 @@ export async function apiFetch<T>(path: string, init: { method?: string; body?: 
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      // keepalive: request vẫn gửi xong khi người dùng đóng tab (lưu nháp lúc rời trang).
+      keepalive,
     });
   } catch {
     throw new ApiError({ status: 0, title: "Không kết nối được, vui lòng kiểm tra mạng và thử lại." });
@@ -99,6 +106,41 @@ export async function apiFetch<T>(path: string, init: { method?: string; body?: 
   if (!res.ok) throw new ApiError(await toProblem(res));
   if (res.status === 204) return null as T;
   return (await res.json()) as T;
+}
+
+/**
+ * Tải 1 file (multipart) có báo tiến độ — XMLHttpRequest vì fetch chưa báo được % tải lên.
+ * Token hết hạn → làm mới phiên rồi tải lại 1 lần.
+ */
+export async function apiUpload<T>(path: string, file: Blob, fileName: string, onProgress?: (percent: number) => void): Promise<T> {
+  const send = () =>
+    new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${API_URL}/api/v1${path}`);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader("X-Requested-With", "fetch");
+      xhr.setRequestHeader("Accept", "application/json");
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100));
+      };
+      xhr.onload = () => resolve({ status: xhr.status, body: xhr.responseText });
+      xhr.onerror = () => reject(new ApiError({ status: 0, title: "Mất kết nối khi tải ảnh, vui lòng thử lại." }));
+      const form = new FormData();
+      form.append("file", file, fileName);
+      xhr.send(form);
+    });
+
+  let res = await send();
+  if (res.status === 401 && (await refreshSession())) res = await send();
+  if (res.status >= 200 && res.status < 300) return JSON.parse(res.body) as T;
+  let problem: Problem = { status: res.status, title: "Tải ảnh không thành công, vui lòng thử lại." };
+  try {
+    const body = JSON.parse(res.body) as Partial<Problem>;
+    problem = { status: res.status, title: body.errors?.file?.[0] ?? body.title ?? problem.title, code: body.code, errors: body.errors };
+  } catch {
+    if (res.status === 413) problem.title = "Ảnh quá lớn.";
+  }
+  throw new ApiError(problem);
 }
 
 // ---------------------------------------------------------------- Trạng thái đăng nhập dùng chung
