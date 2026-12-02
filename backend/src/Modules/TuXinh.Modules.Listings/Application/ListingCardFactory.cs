@@ -11,7 +11,7 @@ namespace TuXinh.Modules.Listings.Application;
 /// <summary>Dòng thô đọc từ DB trước khi gắn nhãn (tên tỉnh, "Như mới"...).</summary>
 internal sealed record ListingCardRow(
     long Seq, string Slug, string Title, decimal Price, bool IsNegotiable, string Attributes,
-    string ProvinceCode, string? WardCode, DateTimeOffset BumpedAt, string? CoverKey, ListingStatus Status, double? DistanceMeters);
+    string ProvinceCode, string? WardCode, DateTimeOffset BumpedAt, string? CoverKey, ListingStatus Status, double? DistanceMeters, Guid SellerId);
 
 internal sealed class ListingCardFactory(ICatalogReader catalog, IOptions<StorageOptions> storage)
 {
@@ -19,7 +19,7 @@ internal sealed class ListingCardFactory(ICatalogReader catalog, IOptions<Storag
         query.Select(l => new ListingCardRow(
             l.Seq, l.Slug, l.Title, l.Price, l.IsNegotiable, l.Attributes, l.ProvinceCode, l.WardCode, l.BumpedAt,
             l.Images.OrderByDescending(i => i.IsCover).ThenBy(i => i.SortOrder).Select(i => i.StorageKey).FirstOrDefault(),
-            l.Status, null));
+            l.Status, null, l.SellerId));
 
     /// <summary>Đọc thẻ tin theo danh sách Seq, giữ nguyên thứ tự truyền vào (dùng cho HOT, ghim, tin quảng bá).</summary>
     public async Task<IReadOnlyList<ListingCard>> LoadBySeqsAsync(IQueryable<Listing> listings, IReadOnlyList<long> seqs, CancellationToken ct)
@@ -60,7 +60,8 @@ internal sealed class ListingCardFactory(ICatalogReader catalog, IOptions<Storag
                 RoundDistance(r.DistanceMeters),
                 r.BumpedAt,
                 r.CoverKey is null ? null : ImageUrl(r.CoverKey, "md"),
-                r.Status.ToString());
+                r.Status.ToString(),
+                r.SellerId);
         }).ToList();
     }
 

@@ -190,6 +190,9 @@ internal sealed class AuditLog(AppDbContext db, RequestInfo request, TimeProvide
 }
 
 /// <summary>Email giao dịch (xác thực, đặt lại mật khẩu). Nội dung người dùng nhập đều được HTML-encode.</summary>
+/// <summary>Một dòng trong email gộp: tiêu đề, nội dung chữ thuần, link tuyệt đối (null = không có link).</summary>
+internal sealed record DigestLine(string Title, string Body, string? Url);
+
 internal static class EmailTemplates
 {
     public static (string Subject, string Html, string Text) VerifyEmail(string displayName, string link) => Build(
@@ -208,17 +211,49 @@ internal static class EmailTemplates
         link,
         "Nếu không phải bạn yêu cầu, hãy bỏ qua email này — mật khẩu hiện tại vẫn giữ nguyên.");
 
-    /// <summary>Thông báo chung (tin được duyệt/từ chối, kết quả báo cáo, khoá tài khoản). Nội dung chữ thuần, xuống dòng giữ nguyên.</summary>
-    public static (string Subject, string Html, string Text) Notice(string displayName, string subject, string message, string? link, bool canUnsubscribe)
+    /// <summary>Email gửi ngay (khoá / mở khoá tài khoản). Nội dung chữ thuần, xuống dòng giữ nguyên.</summary>
+    public static (string Subject, string Html, string Text) Notice(string displayName, string subject, string message, string? link, string manageUrl)
     {
         var html = WebUtility.HtmlEncode(message).Replace("\n", "<br>", StringComparison.Ordinal);
-        var footer = canUnsubscribe
-            ? "Bạn nhận email này vì đang bật thông báo trạng thái tin. Tắt trong Tài khoản → Cài đặt thông báo."
-            : "Đây là email thông báo về tài khoản của bạn.";
-        return Build(subject, displayName, html, "Mở Tủ Xinh", link, footer, message);
+        var m =WebUtility.HtmlEncode(manageUrl);
+        return Build(subject, displayName, html, "Mở Tủ Xinh", link,
+            $"""Đây là email bắt buộc về tài khoản của bạn. <a href="{m}" style="color:#6b5a63">Tắt các email thông báo khác</a>.""",
+            message,
+            $"Đây là email bắt buộc về tài khoản của bạn. Tắt các email thông báo khác: {manageUrl}");
     }
 
-    private static (string, string, string) Build(string subject, string name, string intro, string button, string? link, string footer, string? textIntro = null)
+    /// <summary>Email gộp cuối ngày (mục 6.5): danh sách thông báo chưa đọc + link hủy từng loại và hủy tất cả.</summary>
+    public static (string Subject, string Html, string Text) Digest(
+        string displayName, IReadOnlyList<DigestLine> lines, int moreCount, string allUrl,
+        IReadOnlyList<(string Label, string Url)> unsubscribeByCategory, string unsubscribeAllUrl)
+    {
+        var total = lines.Count + moreCount;
+        var subject = total == 1 ? lines[0].Title : $"Bạn có {total} thông báo mới trên Tủ Xinh";
+        var items = string.Concat(lines.Select(l =>
+        {
+            var title = WebUtility.HtmlEncode(l.Title);
+            var titleHtml = l.Url is null ? title
+                : $"""<a href="{WebUtility.HtmlEncode(l.Url)}" style="color:#d63369;text-decoration:none">{title}</a>""";
+            return $"""<li style="margin:0 0 14px"><strong>{titleHtml}</strong><br><span style="color:#4a3a42">{WebUtility.HtmlEncode(l.Body).Replace("\n", "<br>", StringComparison.Ordinal)}</span></li>""";
+        }));
+        var more = moreCount > 0 ? $"<p>… và {moreCount} thông báo khác.</p>" : string.Empty;
+        var intro = $"""Đây là các thông báo mới của bạn trong ngày:</p><ul style="padding-left:18px;margin:16px 0">{items}</ul>{more}<p style="margin:0">""";
+
+        var footerHtml = string.Join("<br>", unsubscribeByCategory
+            .Select(c => $"""Không muốn nhận email về {WebUtility.HtmlEncode(c.Label)}? <a href="{WebUtility.HtmlEncode(c.Url)}" style="color:#6b5a63">Hủy đăng ký</a>""")
+            .Append($"""<a href="{WebUtility.HtmlEncode(unsubscribeAllUrl)}" style="color:#6b5a63">Hủy nhận tất cả email thông báo</a>"""));
+        var textItems = string.Join("\n\n", lines.Select(l => $"- {l.Title}\n  {l.Body}{(l.Url is null ? "" : $"\n  {l.Url}")}"));
+        var textFooter = string.Join("\n", unsubscribeByCategory.Select(c => $"Hủy nhận email về {c.Label}: {c.Url}")
+            .Append($"Hủy nhận tất cả email thông báo: {unsubscribeAllUrl}"));
+        return Build(subject, displayName, intro, "Xem tất cả thông báo", allUrl, footerHtml,
+            $"Đây là các thông báo mới của bạn trong ngày:\n\n{textItems}{(moreCount > 0 ? $"\n\n… và {moreCount} thông báo khác." : "")}",
+            textFooter);
+    }
+
+    /// <param name="footer">HTML đã encode (có thể chứa link hủy đăng ký).</param>
+    /// <param name="textFooter">Bản chữ thuần của footer; null = dùng nguyên <paramref name="footer"/> (khi footer không có thẻ HTML).</param>
+    private static (string, string, string) Build(string subject, string name, string intro, string button, string? link, string footer,
+        string? textIntro = null, string? textFooter = null)
     {
         var n = WebUtility.HtmlEncode(name);
         var l = WebUtility.HtmlEncode(link ?? string.Empty);
@@ -238,7 +273,7 @@ internal static class EmailTemplates
             </div></body></html>
             """;
         var linkText = link is null ? string.Empty : $"{button}: {link}\n\n";
-        var text = $"Chào {name},\n\n{textIntro ?? intro}\n\n{linkText}{footer}\n\nTủ Xinh";
+        var text = $"Chào {name},\n\n{textIntro ?? intro}\n\n{linkText}{textFooter ?? footer}\n\nTủ Xinh";
         return (subject, html, text);
     }
 }

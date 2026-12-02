@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, apiFetch, apiUpload, externalLoginUrl, loadMe, logout, setMe, useMe } from "@/lib/client";
-import type { AuditEntry, AuditPage, LoginProvider, Me, Province, SessionInfo } from "@/lib/types";
+import type { AuditEntry, AuditPage, LoginProvider, Me, Province, RelatedUser, SessionInfo } from "@/lib/types";
+import { setBlocked } from "@/lib/engagement";
+import { PersonAvatar } from "../engagement/SavedPage";
 import { ProvinceCombobox } from "../ProvinceCombobox";
 import { Field } from "./AuthForms";
 
@@ -13,6 +15,7 @@ const TABS = [
   { id: "settings", label: "Cài đặt" },
   { id: "security", label: "Bảo mật" },
   { id: "sessions", label: "Thiết bị" },
+  { id: "blocks", label: "Đã chặn" },
   { id: "audit", label: "Nhật ký" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -108,6 +111,7 @@ export function AccountPage({ provinces, notice }: { provinces: Province[]; noti
         {tab === "settings" && <SettingsSection me={me} />}
         {tab === "security" && <SecuritySection me={me} />}
         {tab === "sessions" && <SessionsSection />}
+        {tab === "blocks" && <BlocksSection />}
         {tab === "audit" && <AuditSection />}
       </div>
     </div>
@@ -655,6 +659,53 @@ const FIELD_LABELS: Record<string, string> = {
   showPhone: "Hiện SĐT",
   ...DOC_LABELS,
 };
+
+/** Người đã chặn (mục 6.6): không thấy tin của họ, hai bên không lấy được SĐT/Zalo của nhau. */
+function BlocksSection() {
+  const [people, setPeople] = useState<RelatedUser[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiFetch<RelatedUser[]>("/me/blocks")
+      .then(setPeople)
+      .catch((e: unknown) => setError(e instanceof ApiError ? e.problem.title : "Không tải được danh sách."));
+  }, []);
+
+  const unblock = async (p: RelatedUser) => {
+    try {
+      await apiFetch(`/sellers/${encodeURIComponent(p.username)}/block`, { method: "DELETE" });
+      setBlocked(p, false);
+      setPeople((list) => list?.filter((x) => x.id !== p.id) ?? null);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.problem.title : "Có lỗi xảy ra, vui lòng thử lại.");
+    }
+  };
+
+  return (
+    <section className="account-section">
+      <h2>Người đã chặn</h2>
+      <p className="muted">Tin của những người này không hiện với bạn, và hai bên không xem được số điện thoại / Zalo của nhau. Họ không được báo là bị chặn.</p>
+      {error && <p className="form-message">{error}</p>}
+      {people === null && !error && <p className="muted">Đang tải…</p>}
+      {people?.length === 0 && <p className="muted">Bạn chưa chặn ai. Chặn một người ở trang shop của họ.</p>}
+      {people && people.length > 0 && (
+        <ul className="people-list">
+          {people.map((p) => (
+            <li key={p.id}>
+              <PersonAvatar person={p} />
+              <Link href={`/shop/${p.username}`} className="grow">
+                {p.displayName}
+              </Link>
+              <button type="button" className="btn btn-outline" onClick={() => unblock(p)}>
+                Bỏ chặn
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 function describe(a: AuditEntry): string {
   const base = ACTION_LABELS[a.action] ?? a.action;

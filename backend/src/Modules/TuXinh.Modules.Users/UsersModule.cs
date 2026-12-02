@@ -57,6 +57,10 @@ public sealed class UsersModule : IModule
         services.AddScoped<TwoFactorService>();
         services.AddScoped<AdminUsersService>();
         services.AddScoped<IAccountNotifier, AccountNotifier>();
+        services.AddScoped<UnsubscribeLinks>();
+        services.AddScoped<NotificationDigestJob>();
+        services.AddScoped<SocialService>();
+        services.AddScoped<IUserRelations, UserRelations>();
         services.AddScoped<IUserLookup, UserLookup>();
         services.AddScoped<UnlockExpiredAccountsJob>();
         services.AddScoped<IDataSeeder, AdminBootstrapSeeder>();
@@ -119,12 +123,17 @@ public sealed class UsersModule : IModule
         AuthEndpoints.Map(api);
         MeEndpoints.Map(api);
         AdminUsersEndpoints.Map(api);
+        SocialEndpoints.Map(api);
     }
 
     private sealed class UsersJobs : IRecurringJobsRegistration
     {
-        public void Register(IRecurringJobManager jobs) =>
+        public void Register(IRecurringJobManager jobs)
+        {
             jobs.AddOrUpdate<UnlockExpiredAccountsJob>("users-unlock-expired", j => j.RunAsync(CancellationToken.None), "*/10 * * * *");
+            // Email gộp thông báo (mục 6.5): 1 lần/ngày lúc 19:00 giờ Việt Nam (12:00 UTC).
+            jobs.AddOrUpdate<NotificationDigestJob>("users-notification-digest", j => j.RunAsync(CancellationToken.None), "0 12 * * *");
+        }
     }
 }
 

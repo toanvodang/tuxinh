@@ -173,6 +173,12 @@ internal sealed class ListingQueries(
             seller.IsNewAccount(clock.GetUtcNow()) || !seller.PhoneVerified ? "strong" : "normal");
     }
 
+    public Task<Guid?> SellerOfActiveAsync(long seq, CancellationToken ct) =>
+        db.Set<Listing>().AsNoTracking()
+            .Where(l => l.Seq == seq && l.Status == ListingStatus.Active)
+            .Select(l => (Guid?)l.SellerId)
+            .FirstOrDefaultAsync(ct);
+
     /// <summary>
     /// Trả SĐT/Zalo người bán của 1 tin đang hiển thị (null: tin không tồn tại / không còn "Đang hiển thị" / người bán bị khoá)
     /// và đếm 1 lượt liên hệ cho "HOT hôm nay" — mỗi khách 1 lần / tin / 6 giờ, cùng cách chống đếm trùng với lượt xem.

@@ -1,7 +1,8 @@
 namespace TuXinh.SharedKernel.Email;
 
 /// <param name="TextBody">Bản chữ thuần cho trình đọc email không hiện HTML.</param>
-public sealed record EmailMessage(string To, string Subject, string HtmlBody, string TextBody);
+/// <param name="Headers">Header thêm, vd List-Unsubscribe (nút "Hủy đăng ký" của Gmail/Yahoo).</param>
+public sealed record EmailMessage(string To, string Subject, string HtmlBody, string TextBody, IReadOnlyDictionary<string, string>? Headers = null);
 
 /// <summary>
 /// Xếp email vào hàng đợi gửi nền (Hangfire, tự thử lại khi máy chủ email lỗi): request không phải chờ SMTP.

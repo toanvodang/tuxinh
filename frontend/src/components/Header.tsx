@@ -4,6 +4,7 @@ import { categoryPath, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import { AccountButton } from "./AccountButton";
 import { HangerIcon, HeartIcon, MenuIcon, PlusIcon } from "./Icons";
 import { HeaderCategories } from "./HeaderCategories";
+import { NotificationBell } from "./NotificationBell";
 import { SearchForm } from "./SearchForm";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -51,6 +52,7 @@ export async function Header() {
                 <AccountButton variant="drawer" />
                 <li><Link href="/dang-tin">Đăng tin</Link></li>
                 <li><Link href="/yeu-thich">Tin đã lưu</Link></li>
+                <li><Link href="/thong-bao">Thông báo</Link></li>
               </ul>
             </nav>
           </details>
@@ -62,8 +64,8 @@ export async function Header() {
           </div>
 
           <div className="header-actions" style={{ marginLeft: "auto" }}>
-            {/* Mobile: nút đổi giao diện nằm ở footer, header chỉ còn logo + tìm kiếm.
-                Chuông thông báo: thêm lại khi có thông báo (mốc 6), chỉ cho người đã đăng nhập — khách thì chuông luôn trống. */}
+            {/* Mobile: nút đổi giao diện nằm ở footer, header chỉ còn logo + chuông (khi đã đăng nhập) + tìm kiếm. */}
+            <NotificationBell />
             <span className="hide-mobile" style={{ display: "contents" }}>
               <ThemeToggle />
             </span>

@@ -5,6 +5,7 @@ import { ShieldIcon } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
 import { LoadMore } from "@/components/LoadMore";
 import { ReportButton } from "@/components/ReportButton";
+import { SellerActions } from "@/components/SellerActions";
 import { api } from "@/lib/api";
 import { formatMonthYear } from "@/lib/format";
 
@@ -67,6 +68,7 @@ export default async function ShopPage({ params }: PageProps<"/shop/[username]">
             {seller.activeListings} tin đang đăng · {seller.soldListings} đã bán
           </p>
           {seller.bio && <p className="shop-bio">{seller.bio}</p>}
+          <SellerActions username={seller.username} variant="shop" />
           <div className="action-links">
             <ReportButton target={{ username: seller.username }} label="Báo cáo người bán" />
           </div>

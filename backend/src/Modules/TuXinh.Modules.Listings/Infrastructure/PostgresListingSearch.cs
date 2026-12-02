@@ -164,7 +164,8 @@ internal sealed class PostgresListingSearch(
                 l.Seq, l.Slug, l.Title, l.Price, l.IsNegotiable, l.Attributes, l.ProvinceCode, l.WardCode, l.BumpedAt,
                 l.Images.OrderByDescending(i => i.IsCover).ThenBy(i => i.SortOrder).Select(i => i.StorageKey).FirstOrDefault(),
                 l.Status,
-                origin == null ? null : l.Location.Distance(origin)))
+                origin == null ? null : l.Location.Distance(origin),
+                l.SellerId))
             .ToListAsync(ct);
 
         string? next = null;

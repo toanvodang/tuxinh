@@ -19,7 +19,8 @@ public sealed record ListingCard(
     double? DistanceKm,
     DateTimeOffset BumpedAt,
     string? CoverUrl,
-    string Status);
+    string Status,
+    Guid SellerId);
 
 public sealed record ImageUrls(string Small, string Medium, string Large, int Width, int Height);
 

@@ -44,6 +44,11 @@ internal sealed class SendEmailJob(IOptions<EmailOptions> options, ILogger<SendE
             Body = message.TextBody,
         };
         mail.To.Add(message.To);
+        foreach (var (name, value) in message.Headers ?? new Dictionary<string, string>())
+        {
+            mail.Headers.Add(name, value);
+        }
+
         mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(message.HtmlBody, System.Text.Encoding.UTF8, MediaTypeNames.Text.Html));
 
         using var smtp = new SmtpClient(o.Host, o.Port) { EnableSsl = o.EnableSsl };

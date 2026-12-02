@@ -78,17 +78,45 @@ public static class NoticeCategories
     /// <summary>Kết quả xử lý báo cáo vi phạm gửi người báo cáo (mục 4.7).</summary>
     public const string ReportResult = "report_result";
 
-    /// <summary>Tài khoản bị khoá / mở khoá — luôn gửi.</summary>
+    /// <summary>Tài khoản bị khoá / mở khoá — luôn gửi, gửi email ngay (không chờ gộp).</summary>
     public const string Account = "account";
+
+    /// <summary>Người bán đang theo dõi đăng tin mới — cài đặt "email người bán theo dõi".</summary>
+    public const string FollowedSeller = "followed_seller";
+
+    /// <summary>Tin đã lưu giảm giá / đã bán — cài đặt "email tin yêu thích".</summary>
+    public const string FavoriteChange = "favorite_change";
+
+    /// <summary>Có tin khớp tìm kiếm đã lưu (mục 3.5) — cài đặt "email tìm kiếm đã lưu".</summary>
+    public const string SavedSearch = "saved_search";
+
+    /// <summary>Loại người dùng tắt được email (cài đặt tài khoản / link hủy đăng ký trong email). Loại khác luôn gửi.</summary>
+    public static readonly string[] Optional = [ListingStatus, FollowedSeller, FavoriteChange, SavedSearch];
 }
 
 /// <summary>
-/// Gửi thông báo cho người dùng (mục 6.5). Giai đoạn này gửi email ngay (nếu email đã xác thực và người dùng không tắt loại đó);
-/// mốc 6 thêm chuông thông báo + email gộp theo ngày mà nơi gọi không phải sửa.
+/// Gửi thông báo cho người dùng (mục 6.5): luôn hiện trên chuông; email gộp 1 lần/ngày theo cài đặt của người dùng
+/// (riêng <see cref="NoticeCategories.Account"/> gửi email ngay). Nơi gọi không cần biết kênh nào.
 /// </summary>
 public interface IAccountNotifier
 {
     /// <param name="message">Chữ thuần (được HTML-encode khi đưa vào email).</param>
     /// <param name="linkPath">Đường dẫn trên web, vd "/tin-cua-toi".</param>
     Task NotifyAsync(Guid userId, string category, string subject, string message, string? linkPath, CancellationToken ct);
+
+    /// <summary>Cùng một thông báo cho nhiều người (người theo dõi, người đã lưu tin): ghi một lần, không gọi lặp.</summary>
+    Task NotifyManyAsync(IReadOnlyCollection<Guid> userIds, string category, string subject, string message, string? linkPath, CancellationToken ct);
+}
+
+/// <summary>Quan hệ giữa người dùng (theo dõi, chặn — mục 6.5, 6.6) cho module khác dùng.</summary>
+public interface IUserRelations
+{
+    /// <summary>Người đang theo dõi người bán, trừ người đã chặn người bán đó và tài khoản không còn hoạt động.</summary>
+    Task<IReadOnlyList<Guid>> GetFollowerIdsAsync(Guid sellerId, CancellationToken ct);
+
+    /// <summary>Một trong hai đã chặn người kia → không liên hệ được qua nền tảng.</summary>
+    Task<bool> IsBlockedEitherWayAsync(Guid a, Guid b, CancellationToken ct);
+
+    /// <summary>Lọc bỏ người đã chặn <paramref name="sellerId"/> khỏi danh sách nhận thông báo về tin của người bán đó.</summary>
+    Task<IReadOnlyList<Guid>> ExcludeBlockersAsync(IReadOnlyCollection<Guid> userIds, Guid sellerId, CancellationToken ct);
 }

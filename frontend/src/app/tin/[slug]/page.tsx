@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Gallery } from "@/components/Gallery";
 import { ContactActions } from "@/components/ContactActions";
+import { FavoriteButton } from "@/components/FavoriteButton";
+import { BlockedSellerNotice, SellerActions } from "@/components/SellerActions";
 import { ChevronLeftIcon, HeartIcon, ShieldIcon, WarningIcon } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
 import { ReportButton } from "@/components/ReportButton";
@@ -161,15 +163,14 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
                 </Link>
                 <span style={{ display: "flex", gap: 8, background: "none" }}>
                   <ShareButton url={url} title={listing.title} variant="icon" />
-                  <Link href={loginHref} className="icon-btn" aria-label="Lưu tin" rel="nofollow">
-                    <HeartIcon />
-                  </Link>
+                  {!sold && !expired && <FavoriteButton seq={listing.seq} title={listing.title} variant="icon" />}
                 </span>
               </>
             }
           />
 
           <div className="detail-info">
+            <BlockedSellerNotice username={listing.seller.username} />
             {sold && <p className="status-banner">Tin này đã bán. Xem các món tương tự bên dưới.</p>}
             {expired && <p className="status-banner">Tin đã hết hạn hiển thị.</p>}
 
@@ -198,9 +199,13 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
             )}
 
             <div className="action-links">
-              <Link href={loginHref} rel="nofollow">
-                <HeartIcon size={20} /> Lưu tin ({listing.favoriteCount})
-              </Link>
+              {sold || expired ? (
+                <span>
+                  <HeartIcon size={20} /> {listing.favoriteCount} người đã lưu
+                </span>
+              ) : (
+                <FavoriteButton seq={listing.seq} title={listing.title} variant="detail" initialCount={listing.favoriteCount} />
+              )}
               <ShareButton url={url} title={listing.title} />
               <ReportButton target={{ listingSeq: listing.seq }} label="Báo cáo tin" />
             </div>
@@ -244,9 +249,12 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
                   Tham gia từ {formatMonthYear(listing.seller.joinedAt)} · {listing.seller.activeListings} tin đang đăng
                 </p>
               </div>
-              <Link href={`/shop/${listing.seller.username}`} className="btn btn-outline">
-                Xem tủ →
-              </Link>
+              <div className="seller-card-actions">
+                <SellerActions username={listing.seller.username} variant="follow" />
+                <Link href={`/shop/${listing.seller.username}`} className="btn btn-outline">
+                  Xem tủ →
+                </Link>
+              </div>
             </section>
 
             <h2 className="h-section">Thông tin sản phẩm</h2>

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { formatDistance, formatPrice, timeAgo } from "@/lib/format";
 import { listingPath } from "@/lib/site";
 import type { ListingCard as Card } from "@/lib/types";
-import { HangerIcon, HeartIcon } from "./Icons";
+import { FavoriteButton, HideIfBlocked } from "./FavoriteButton";
+import { HangerIcon } from "./Icons";
 
 /**
  * Thẻ tin (mục 5.2): ảnh 3:4, tình trạng, tiêu đề, giá, size · khu vực · khoảng cách, "Làm mới … trước".
@@ -14,6 +15,7 @@ export function ListingCard({ card, eager = false }: { card: Card; eager?: boole
   const sold = card.status === "Sold";
 
   return (
+    <HideIfBlocked sellerId={card.sellerId}>
     <article className={`card${sold ? " is-sold" : ""}`}>
       <div className="card-media">
         {(sold || card.condition) && <span className="badge">{sold ? "Đã bán" : card.condition}</span>}
@@ -27,10 +29,7 @@ export function ListingCard({ card, eager = false }: { card: Card; eager?: boole
           </div>
         )}
       </div>
-      {/* Lưu tin cần đăng nhập (mốc 6). */}
-      <Link href={`/dang-nhap?next=${encodeURIComponent(href)}`} className="card-fav" aria-label={`Lưu tin ${card.title}`} rel="nofollow">
-        <HeartIcon size={20} />
-      </Link>
+      {!sold && <FavoriteButton seq={card.seq} title={card.title} variant="card" />}
       <h3 className="card-title">
         <Link href={href}>{card.title}</Link>
       </h3>
@@ -38,5 +37,6 @@ export function ListingCard({ card, eager = false }: { card: Card; eager?: boole
       {meta && <div className="card-meta">{meta}</div>}
       <div className="card-time">Làm mới {timeAgo(card.bumpedAt)}</div>
     </article>
+    </HideIfBlocked>
   );
 }

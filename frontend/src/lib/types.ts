@@ -15,6 +15,8 @@ export type ListingCard = {
   bumpedAt: string;
   coverUrl: string | null;
   status: string;
+  /** Để ẩn tin của người đã bị chặn (mục 6.6) ngay trên trình duyệt — trang dùng chung cache. */
+  sellerId: string;
 };
 
 export type CursorPage<T> = { items: T[]; nextCursor: string | null };
@@ -254,3 +256,23 @@ export type MyListingItem = {
 export type SellerQuota = { postedToday: number; dailyLimit: number; bumpsToday: number; bumpDailyLimit: number; bumpCooldownHours: number };
 
 export type MyListingsPage = { items: MyListingItem[]; counts: Record<string, number>; quota: SellerQuota };
+
+// ---------------------------------------------------------------- Yêu thích, theo dõi, chặn, thông báo (mục 6.5, 6.6)
+
+export type FavoriteState = { favorited: boolean; favoriteCount: number };
+
+export type SellerRelation = { userId: string; following: boolean; blocked: boolean; followerCount: number };
+
+export type RelatedUser = { id: string; username: string; displayName: string; avatarUrl: string | null; since: string };
+
+export type AppNotification = {
+  id: number;
+  category: string;
+  title: string;
+  body: string;
+  linkPath: string | null;
+  createdAt: string;
+  isRead: boolean;
+};
+
+export type NotificationsPage = { items: AppNotification[]; nextBefore: number | null; unread: number };

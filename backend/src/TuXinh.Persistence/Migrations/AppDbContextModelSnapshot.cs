@@ -695,6 +695,10 @@ namespace TuXinh.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<DateTimeOffset?>("ExpiryRemindedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expiry_reminded_at");
+
                     b.Property<int>("FavoriteCount")
                         .HasColumnType("integer")
                         .HasColumnName("favorite_count");
@@ -1031,10 +1035,36 @@ namespace TuXinh.Persistence.Migrations
                     b.ToTable("drafts", "listings");
                 });
 
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingFavorite", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("listing_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("UserId", "ListingId")
+                        .HasName("pk_listing_favorites");
+
+                    b.HasIndex("ListingId")
+                        .HasDatabaseName("ix_listing_favorites_listing_id");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_listing_favorites_user_id_created_at");
+
+                    b.ToTable("listing_favorites", "listings");
+                });
+
             modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingImage", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1263,6 +1293,81 @@ namespace TuXinh.Persistence.Migrations
                         .HasDatabaseName("ix_listing_versions_listing_id_version");
 
                     b.ToTable("listing_versions", "listings");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Users.Domain.Notification", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("body");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EmailStatus")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("email_status");
+
+                    b.Property<DateTimeOffset?>("EmailedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("emailed_at");
+
+                    b.Property<string>("LinkPath")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("link_path");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notifications");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_notifications_created_at");
+
+                    b.HasIndex("UserId", "Id")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_notifications_user_id_id");
+
+                    b.HasIndex(new[] { "UserId" }, "email_pending")
+                        .HasDatabaseName("ix_notifications_email_pending")
+                        .HasFilter("email_status = 'Pending'");
+
+                    b.HasIndex(new[] { "UserId" }, "unread")
+                        .HasDatabaseName("ix_notifications_unread")
+                        .HasFilter("read_at IS NULL");
+
+                    b.ToTable("notifications", "users");
                 });
 
             modelBuilder.Entity("TuXinh.Modules.Users.Domain.User", b =>
@@ -1500,6 +1605,29 @@ namespace TuXinh.Persistence.Migrations
                     b.ToTable("user_audit_log", "users");
                 });
 
+            modelBuilder.Entity("TuXinh.Modules.Users.Domain.UserBlock", b =>
+                {
+                    b.Property<Guid>("BlockerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("blocker_id");
+
+                    b.Property<Guid>("BlockedId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("blocked_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("BlockerId", "BlockedId")
+                        .HasName("pk_user_blocks");
+
+                    b.HasIndex("BlockedId")
+                        .HasDatabaseName("ix_user_blocks_blocked_id");
+
+                    b.ToTable("user_blocks", "users");
+                });
+
             modelBuilder.Entity("TuXinh.Modules.Users.Domain.UserConsent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1548,6 +1676,29 @@ namespace TuXinh.Persistence.Migrations
                         .HasDatabaseName("ix_user_consents_user_id_document_version");
 
                     b.ToTable("user_consents", "users");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Users.Domain.UserFollow", b =>
+                {
+                    b.Property<Guid>("FollowerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("follower_id");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seller_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("FollowerId", "SellerId")
+                        .HasName("pk_user_follows");
+
+                    b.HasIndex("SellerId")
+                        .HasDatabaseName("ix_user_follows_seller_id");
+
+                    b.ToTable("user_follows", "users");
                 });
 
             modelBuilder.Entity("TuXinh.Modules.Users.Domain.UserLogin", b =>
@@ -1935,6 +2086,16 @@ namespace TuXinh.Persistence.Migrations
                         .HasConstraintName("fk_drafts_listings_listing_id");
                 });
 
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingFavorite", b =>
+                {
+                    b.HasOne("TuXinh.Modules.Listings.Domain.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_listing_favorites_listings_listing_id");
+                });
+
             modelBuilder.Entity("TuXinh.Modules.Listings.Domain.ListingImage", b =>
                 {
                     b.HasOne("TuXinh.Modules.Listings.Domain.Listing", null)
@@ -1964,6 +2125,16 @@ namespace TuXinh.Persistence.Migrations
                         .HasConstraintName("fk_listing_versions_listings_listing_id");
                 });
 
+            modelBuilder.Entity("TuXinh.Modules.Users.Domain.Notification", b =>
+                {
+                    b.HasOne("TuXinh.Modules.Users.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_notifications_users_user_id");
+                });
+
             modelBuilder.Entity("TuXinh.Modules.Users.Domain.UserAuditEntry", b =>
                 {
                     b.HasOne("TuXinh.Modules.Users.Domain.User", null)
@@ -1974,6 +2145,23 @@ namespace TuXinh.Persistence.Migrations
                         .HasConstraintName("fk_user_audit_log_users_user_id");
                 });
 
+            modelBuilder.Entity("TuXinh.Modules.Users.Domain.UserBlock", b =>
+                {
+                    b.HasOne("TuXinh.Modules.Users.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("BlockedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_blocks_users_blocked_id");
+
+                    b.HasOne("TuXinh.Modules.Users.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("BlockerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_blocks_users_blocker_id");
+                });
+
             modelBuilder.Entity("TuXinh.Modules.Users.Domain.UserConsent", b =>
                 {
                     b.HasOne("TuXinh.Modules.Users.Domain.User", null)
@@ -1982,6 +2170,23 @@ namespace TuXinh.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_user_consents_users_user_id");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Users.Domain.UserFollow", b =>
+                {
+                    b.HasOne("TuXinh.Modules.Users.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("FollowerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_follows_users_follower_id");
+
+                    b.HasOne("TuXinh.Modules.Users.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_follows_users_seller_id");
                 });
 
             modelBuilder.Entity("TuXinh.Modules.Users.Domain.UserLogin", b =>

@@ -84,6 +84,9 @@ export function AccountButton({ variant }: { variant: "header" | "drawer" }) {
           <Link href="/tin-cua-toi" onClick={closeMenu}>
             Tin của tôi
           </Link>
+          <Link href="/yeu-thich" onClick={closeMenu}>
+            Tin đã lưu & shop theo dõi
+          </Link>
           <Link href="/tai-khoan" onClick={closeMenu}>
             Tài khoản
           </Link>

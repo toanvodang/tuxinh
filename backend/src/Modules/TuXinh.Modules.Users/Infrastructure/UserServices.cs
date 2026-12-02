@@ -12,33 +12,6 @@ using TuXinh.SharedKernel.Email;
 
 namespace TuXinh.Modules.Users.Infrastructure;
 
-internal sealed class AccountNotifier(AppDbContext db, IEmailQueue email, IOptions<AuthOptions> options, ILogger<AccountNotifier> logger)
-    : IAccountNotifier
-{
-    public async Task NotifyAsync(Guid userId, string category, string subject, string message, string? linkPath, CancellationToken ct)
-    {
-        var user = await db.Set<User>().AsNoTracking()
-            .Where(u => u.Id == userId)
-            .Select(u => new { u.Email, Verified = u.EmailVerifiedAt != null, u.DisplayName, u.EmailOnListingStatus })
-            .FirstOrDefaultAsync(ct);
-        if (user?.Email is null || !user.Verified)
-        {
-            return; // Chưa có kênh nào khác (chuông thông báo: mốc 6).
-        }
-
-        var optional = category == NoticeCategories.ListingStatus;
-        if (optional && !user.EmailOnListingStatus)
-        {
-            return;
-        }
-
-        var link = linkPath is null ? null : options.Value.WebBaseUrl.TrimEnd('/') + linkPath;
-        var (s, html, text) = EmailTemplates.Notice(user.DisplayName, subject, message, link, optional);
-        email.Enqueue(new EmailMessage(user.Email, s, html, text));
-        logger.LogInformation("Notice {Category} queued for user {UserId}", category, userId);
-    }
-}
-
 internal sealed class UserLookup(AppDbContext db) : IUserLookup
 {
     public async Task<IReadOnlyDictionary<Guid, UserBrief>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)

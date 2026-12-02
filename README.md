@@ -44,8 +44,8 @@ backend/
   src/TuXinh.Persistence/      AppDbContext dùng chung, outbox + job phát sự kiện, cấu hình hệ thống, migration
   src/Modules/
     TuXinh.Modules.Catalog/    danh mục 3 cấp, thuộc tính động, 34 tỉnh/thành → phường/xã
-    TuXinh.Modules.Users/      tài khoản: đăng ký/đăng nhập, phiên, hồ sơ, nhật ký, đồng ý điều khoản
-    TuXinh.Modules.Listings/   tin đăng, tìm kiếm, HOT hôm nay, lượt xem, job hết hạn; duyệt tin, từ khoá cấm, báo cáo vi phạm
+    TuXinh.Modules.Users/      tài khoản: đăng ký/đăng nhập, phiên, hồ sơ, nhật ký, đồng ý điều khoản; theo dõi, chặn, chuông thông báo, email gộp
+    TuXinh.Modules.Listings/   tin đăng, tìm kiếm, HOT hôm nay, lượt xem, job hết hạn; duyệt tin, từ khoá cấm, báo cáo vi phạm; tin đã lưu
     TuXinh.Modules.Content/    trang tĩnh có phiên bản (Điều khoản, Quy chế...), banner hẹn giờ, menu
     TuXinh.Modules.Admin/      nhật ký thao tác quản trị (chỉ thêm), cấu hình hệ thống
   src/TuXinh.Api/              host: bảo mật, rate limit, log, health check, Hangfire
@@ -120,6 +120,11 @@ CI báo lỗi nếu đổi model mà quên tạo migration.
 - Báo cáo vi phạm (mục 4.7): phải đăng nhập, mỗi người 1 báo cáo đang mở / tin, tối đa 20 báo cáo / 24 giờ; đủ ngưỡng người khác nhau → tin tự tạm ẩn.
   Khoá tài khoản → tin đang hiển thị tạm ẩn (qua outbox), mở khoá / hết hạn khoá → hiện lại.
 - Banner / menu: link chỉ nhận đường dẫn nội bộ "/..." hoặc https:// (chặn `javascript:`); trang tĩnh là chữ thuần + đánh dấu tối giản, không nhận HTML.
+- Thông báo (mục 6.5): luôn lên chuông; email gộp 1 lần/ngày lúc 19:00 (job `users-notification-digest`), chỉ gồm thông báo chưa đọc
+  thuộc loại người dùng còn bật; riêng khoá/mở khoá tài khoản gửi email ngay. Mọi email thông báo có link hủy đăng ký ký bằng DataProtection
+  (không hết hạn, trang web hỏi xác nhận trước khi hủy) + header `List-Unsubscribe` one-click (RFC 8058) khi đặt `Auth__ApiBaseUrl`.
+- Chặn người dùng (mục 6.6): API từ chối lấy SĐT/Zalo nếu một trong hai đã chặn người kia (khách chưa đăng nhập thì không kiểm được — giai đoạn 2
+  bật `contact.require_login`); tin của người bị chặn được ẩn ở trình duyệt vì trang danh sách dùng chung cache. Chặn = bỏ theo dõi cả hai chiều.
 - Bí mật chỉ đặt trong biến môi trường (`.env`, không commit). Mẫu: `.env.example`.
 - CI quét lỗ hổng gói NuGet và npm.
 
@@ -150,7 +155,7 @@ Production (dự kiến):
 | 4 | Đăng tin, xử lý ảnh, chặn tin trùng, giới hạn tin/ngày, làm mới tin | **Xong phần code**, API đã thử bằng curl với PostgreSQL + SeaweedFS thật; giao diện chưa thử trên trình duyệt thật. Chưa làm: email nhắc trước 3 ngày hết hạn (gộp vào email mốc 6), bật/tắt logo mờ trên trang quản trị (mốc 5, hiện chỉnh trong bảng `platform.settings`) |
 | 5 | Quản trị: duyệt tin, từ khoá cấm, báo cáo, nhật ký, cấu hình, 2FA, văn bản pháp lý | **Xong phần code** (nhánh `moc-5-quan-tri`), API đã thử bằng script với PostgreSQL + Mailpit thật (2FA, phân quyền, duyệt/từ chối hàng loạt, từ khoá, báo cáo + tự ẩn, khoá/mở khoá, gỡ/khôi phục, cấu hình, trang tĩnh + đồng ý lại, banner, menu, ghim, trigger nhật ký); giao diện mới build + curl, chưa thử trên trình duyệt thật. Chưa làm: dashboard thống kê + xuất CSV (mục 7.5, gộp mốc 6), chuông thông báo (mốc 6 — hiện gửi email ngay), bảng Hangfire production sau đăng nhập quản trị |
 
-| 6 | Yêu thích, theo dõi, thông báo, email gộp, chặn người dùng, dashboard, GA4 | Chưa làm |
+| 6 | Yêu thích, theo dõi, thông báo, email gộp, chặn người dùng, dashboard, GA4 | **Đang làm** (nhánh `moc-6-tuong-tac`). Xong phần (a), API đã thử bằng script với PostgreSQL + Mailpit thật: lưu tin, theo dõi shop, chặn (chặn liên hệ 2 chiều), chuông thông báo, email gộp + hủy đăng ký (link và one-click), thông báo tin mới của shop theo dõi / tin đã lưu giảm giá / đã bán / tin sắp hết hạn (nhắc trước 3 ngày). Giao diện mới build + curl, chưa thử trình duyệt. Còn lại phần (b): dashboard thống kê + xuất CSV (mục 7.5), GA4 + banner đồng ý cookie (mục 8). "Tin khớp tìm kiếm đã lưu" chờ mốc 2 (lưu tìm kiếm). Sửa kèm lỗi mốc 4: sửa tin mà thêm ảnh mới bị lỗi 500 (khoá ảnh) |
 
 ### Việc ngoài code
 

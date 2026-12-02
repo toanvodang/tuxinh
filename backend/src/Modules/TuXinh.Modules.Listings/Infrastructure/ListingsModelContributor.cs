@@ -74,6 +74,9 @@ internal sealed class ListingsModelContributor : IModelContributor
         {
             b.ToTable("listing_images", Schema);
             b.HasKey(x => x.Id);
+            // Id = Id lượt tải lên, luôn gán ở code. Không khai báo thì EF coi ảnh mới thêm lúc SỬA tin là dòng đã có
+            // (khoá đã có giá trị) → UPDATE 0 dòng → DbUpdateConcurrencyException.
+            b.Property(x => x.Id).ValueGeneratedNever();
             b.Property(x => x.StorageKey).HasMaxLength(200);
             b.HasIndex(x => new { x.ListingId, x.SortOrder });
         });
@@ -137,6 +140,17 @@ internal sealed class ListingsModelContributor : IModelContributor
             b.ToTable("listing_activity_hourly", Schema);
             b.HasKey(x => new { x.ListingId, x.HourStart });
             b.HasIndex(x => x.HourStart);
+            b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ListingFavorite>(b =>
+        {
+            b.ToTable("listing_favorites", Schema);
+            // Khoá (user, listing); "tin đã lưu của tôi" mới nhất trước dùng index phụ bên dưới.
+            b.HasKey(x => new { x.UserId, x.ListingId });
+            b.HasIndex(x => new { x.UserId, x.CreatedAt }).IsDescending(false, true);
+            // Tin đã bán / giảm giá → tìm người đã lưu.
+            b.HasIndex(x => x.ListingId);
             b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
         });
 

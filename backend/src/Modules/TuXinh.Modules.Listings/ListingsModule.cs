@@ -41,6 +41,11 @@ public sealed class ListingsModule : IModule
         services.AddScoped<IDomainEventHandler<UserLocked>, AccountEventHandlers>();
         services.AddScoped<IDomainEventHandler<UserUnlocked>, AccountEventHandlers>();
         services.AddScoped<CleanupOrphanUploadsJob>();
+        services.AddScoped<FavoritesService>();
+        services.AddScoped<IDomainEventHandler<ListingPublished>, EngagementEventHandlers>();
+        services.AddScoped<IDomainEventHandler<ListingSold>, EngagementEventHandlers>();
+        services.AddScoped<IDomainEventHandler<ListingPriceDropped>, EngagementEventHandlers>();
+        services.AddScoped<ExpiryReminderJob>();
         services.Configure<TurnstileOptions>(configuration.GetSection(TurnstileOptions.Section));
         services.AddHttpClient("turnstile", c => c.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<ICaptchaVerifier, TurnstileVerifier>();
@@ -88,7 +93,7 @@ public sealed class ListingsModule : IModule
         // SĐT người bán KHÔNG nằm trong GET /listings/{seq} (dữ liệu đó được cache công khai + ISR) mà lấy riêng ở đây:
         // không cache, giới hạn tần suất (30/phút theo tài khoản hoặc IP), ghi log — chống bot cào số. POST để proxy/CDN không bao giờ cache.
         listings.MapPost("/{seq:long}/contact", async Task<IResult> (
-                long seq, HttpContext http, ListingQueries queries, IAppSettings settings, ILogger<ListingsModule> logger, CancellationToken ct) =>
+                long seq, HttpContext http, ListingQueries queries, IAppSettings settings, IUserRelations relations, ILogger<ListingsModule> logger, CancellationToken ct) =>
             {
                 http.Response.Headers.CacheControl = "no-store";
 
@@ -101,6 +106,16 @@ public sealed class ListingsModule : IModule
                         title: "Vui lòng đăng nhập để xem số điện thoại người bán.",
                         statusCode: StatusCodes.Status401Unauthorized,
                         extensions: new Dictionary<string, object?> { ["code"] = "login_required" });
+                }
+
+                // Chặn (mục 6.6): một trong hai đã chặn người kia → không lấy được SĐT/Zalo qua nền tảng.
+                if (http.User.UserId() is { } viewer && await queries.SellerOfActiveAsync(seq, ct) is { } seller
+                    && await relations.IsBlockedEitherWayAsync(viewer, seller, ct))
+                {
+                    return TypedResults.Problem(
+                        title: "Bạn không liên hệ được với người bán này.",
+                        statusCode: StatusCodes.Status403Forbidden,
+                        extensions: new Dictionary<string, object?> { ["code"] = "blocked" });
                 }
 
                 var ip = http.Connection.RemoteIpAddress?.ToString();
@@ -116,6 +131,27 @@ public sealed class ListingsModule : IModule
             .WithName("RevealListingContact")
             .WithSummary("Lấy SĐT/Zalo người bán. Bắt đăng nhập hay không theo cấu hình contact.require_login.")
             .RequireRateLimiting(RateLimitPolicies.Contact);
+
+        // Tin đã lưu (mục 6.5).
+        var favorite = listings.MapGroup("/{seq:long}/favorite").RequireAuthorization().RequireRateLimiting(RateLimitPolicies.UserWrite);
+        favorite.MapPut("/", (long seq, HttpContext http, FavoritesService s, CancellationToken ct) => s.AddAsync(http.User.UserId()!.Value, seq, ct))
+            .WithName("FavoriteListing");
+        favorite.MapDelete("/", (long seq, HttpContext http, FavoritesService s, CancellationToken ct) => s.RemoveAsync(http.User.UserId()!.Value, seq, ct))
+            .WithName("UnfavoriteListing");
+
+        var myFavorites = api.MapGroup("/me/favorites").WithTags("Listings").RequireAuthorization()
+            .AddEndpointFilter(async (ctx, next) =>
+            {
+                ctx.HttpContext.Response.Headers.CacheControl = "no-store";
+                return await next(ctx);
+            });
+        myFavorites.MapGet("/", async (string? cursor, HttpContext http, FavoritesService s, CancellationToken ct) =>
+                TypedResults.Ok(await s.PageAsync(http.User.UserId()!.Value, cursor, ct)))
+            .WithName("GetMyFavorites");
+        myFavorites.MapGet("/seqs", async (HttpContext http, FavoritesService s, CancellationToken ct) =>
+                TypedResults.Ok(await s.SeqsAsync(http.User.UserId()!.Value, ct)))
+            .WithName("GetMyFavoriteSeqs")
+            .WithSummary("Seq các tin đã lưu (để tô trái tim trên thẻ tin).");
 
         MapSellers(api);
         SellerEndpoints.Map(api);
@@ -140,11 +176,12 @@ public sealed class ListingsModule : IModule
         {
             jobs.AddOrUpdate<ExpireListingsJob>("listings-expire", j => j.RunAsync(CancellationToken.None), "*/15 * * * *");
             jobs.AddOrUpdate<CleanupOrphanUploadsJob>("listings-orphan-uploads", j => j.RunAsync(CancellationToken.None), Cron.Hourly);
+            jobs.AddOrUpdate<ExpiryReminderJob>("listings-expiry-reminder", j => j.RunAsync(CancellationToken.None), "20 * * * *");
         }
     }
 }
 
-/// <summary>Tin quá hạn (mặc định 30 ngày) tự chuyển "Hết hạn" (mục 4.4). Nhắc email trước 3 ngày: mốc 6.</summary>
+/// <summary>Tin quá hạn (mặc định 30 ngày) tự chuyển "Hết hạn" (mục 4.4). Nhắc trước 3 ngày: <see cref="ExpiryReminderJob"/>.</summary>
 internal sealed class ExpireListingsJob(AppDbContext db, TimeProvider clock)
 {
     [DisableConcurrentExecution(timeoutInSeconds: 300)]

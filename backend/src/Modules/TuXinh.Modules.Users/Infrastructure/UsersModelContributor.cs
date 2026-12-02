@@ -114,5 +114,44 @@ internal sealed class UsersModelContributor : IModelContributor
             b.HasIndex(x => new { x.UserId, x.At }).IsDescending(false, true);
             b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        modelBuilder.Entity<UserFollow>(b =>
+        {
+            b.ToTable("user_follows", Schema);
+            b.HasKey(x => new { x.FollowerId, x.SellerId });
+            // Người bán đăng tin mới → lấy danh sách người theo dõi.
+            b.HasIndex(x => x.SellerId);
+            b.HasOne<User>().WithMany().HasForeignKey(x => x.FollowerId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<User>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserBlock>(b =>
+        {
+            b.ToTable("user_blocks", Schema);
+            b.HasKey(x => new { x.BlockerId, x.BlockedId });
+            // Kiểm "người bán có chặn người đang xem không" khi lấy SĐT.
+            b.HasIndex(x => x.BlockedId);
+            b.HasOne<User>().WithMany().HasForeignKey(x => x.BlockerId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<User>().WithMany().HasForeignKey(x => x.BlockedId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Notification>(b =>
+        {
+            b.ToTable("notifications", Schema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+            b.Property(x => x.Category).HasMaxLength(30);
+            b.Property(x => x.Title).HasMaxLength(200);
+            b.Property(x => x.Body).HasMaxLength(1000);
+            b.Property(x => x.LinkPath).HasMaxLength(300);
+            b.Property(x => x.EmailStatus).HasConversion<string>().HasMaxLength(10);
+            // Chuông: thông báo mới nhất của 1 người; đếm chưa đọc dùng index một phần.
+            b.HasIndex(x => new { x.UserId, x.Id }).IsDescending(false, true);
+            b.HasIndex(x => x.UserId, "unread").HasFilter("read_at IS NULL").HasDatabaseName("ix_notifications_unread");
+            // Job email gộp: chỉ quét thông báo đang chờ.
+            b.HasIndex(x => x.UserId, "email_pending").HasFilter("email_status = 'Pending'").HasDatabaseName("ix_notifications_email_pending");
+            b.HasIndex(x => x.CreatedAt);
+            b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }

@@ -105,6 +105,9 @@ public sealed class Listing : Entity
     public DateTimeOffset BumpedAt { get; private set; }
 
     public DateTimeOffset? ExpiresAt { get; private set; }
+
+    /// <summary>Đã nhắc người bán "tin sắp hết hạn" cho kỳ hiển thị hiện tại (mục 6.5). Gia hạn / đăng lại thì xoá.</summary>
+    public DateTimeOffset? ExpiryRemindedAt { get; private set; }
     public DateTimeOffset? SoldAt { get; private set; }
     public DateTimeOffset? DeletedAt { get; private set; }
 
@@ -117,6 +120,12 @@ public sealed class Listing : Entity
 
     public void Update(string title, string description, decimal price, bool isNegotiable, string attributesJson, DateTimeOffset now)
     {
+        // Tin đang hiển thị hạ giá → báo người đã lưu tin (mục 6.5). Handler kiểm lại trạng thái lúc xử lý.
+        if (Status == ListingStatus.Active && price < Price)
+        {
+            Raise(new ListingPriceDropped(Id, SellerId, Price, price, now));
+        }
+
         Title = title.Trim();
         Slug = VietnameseText.Slugify(Title);
         Description = description.Trim();
@@ -278,6 +287,7 @@ public sealed class Listing : Entity
         Status = ListingStatus.Active;
         BumpedAt = now;
         ExpiresAt = now.AddDays(expireDays);
+        ExpiryRemindedAt = null;
         UpdatedAt = now;
     }
 
@@ -316,14 +326,16 @@ public sealed class Listing : Entity
             throw new InvalidOperationException($"Không thể hiển thị tin ở trạng thái {Status}.");
         }
 
+        var firstTime = PublishedAt is null;
         Status = ListingStatus.Active;
         StatusReason = null;
         ReviewFlags = [];
         PublishedAt ??= now;
         BumpedAt = now;
         ExpiresAt = now.AddDays(expireDays);
+        ExpiryRemindedAt = null;
         UpdatedAt = now;
-        Raise(new ListingPublished(Id, SellerId, CategoryId, now));
+        Raise(new ListingPublished(Id, SellerId, CategoryId, now, firstTime));
     }
 
     public void MarkSold(DateTimeOffset now)
@@ -339,6 +351,8 @@ public sealed class Listing : Entity
         // Sự kiện "tin đã bán" qua outbox: thông báo người đã yêu thích, sau này module Orders cắm vào (mục 10).
         Raise(new ListingSold(Id, SellerId, now));
     }
+
+    public void MarkExpiryReminded(DateTimeOffset now) => ExpiryRemindedAt = now;
 
     /// <summary>Chỉ dùng cho dữ liệu mẫu: đặt lùi thời điểm làm mới.</summary>
     internal void SetBumpedAtForSeed(DateTimeOffset at) => BumpedAt = at;
@@ -402,9 +416,29 @@ public sealed class ListingImage
 
 public sealed record ListingImageInput(Guid Id, string StorageKey, int Width, int Height, long Hash);
 
-public sealed record ListingPublished(Guid ListingId, Guid SellerId, Guid CategoryId, DateTimeOffset OccurredAt) : IDomainEvent;
+/// <param name="FirstTime">Lần hiển thị đầu tiên của tin (không tính duyệt lại sau khi sửa, hiện lại sau khi ẩn): chỉ lúc này mới báo người theo dõi.</param>
+public sealed record ListingPublished(Guid ListingId, Guid SellerId, Guid CategoryId, DateTimeOffset OccurredAt, bool FirstTime = false) : IDomainEvent;
 
 public sealed record ListingSold(Guid ListingId, Guid SellerId, DateTimeOffset OccurredAt) : IDomainEvent;
+
+public sealed record ListingPriceDropped(Guid ListingId, Guid SellerId, decimal OldPrice, decimal NewPrice, DateTimeOffset OccurredAt) : IDomainEvent;
+
+/// <summary>Tin đã lưu (mục 6.5). Đếm vào <see cref="Listing.FavoriteCount"/> và "HOT hôm nay".</summary>
+public sealed class ListingFavorite
+{
+    private ListingFavorite() { }
+
+    public ListingFavorite(Guid userId, Guid listingId, DateTimeOffset createdAt)
+    {
+        UserId = userId;
+        ListingId = listingId;
+        CreatedAt = createdAt;
+    }
+
+    public Guid UserId { get; private set; }
+    public Guid ListingId { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+}
 
 /// <summary>
 /// Hoạt động theo giờ của mỗi tin: tính "HOT hôm nay" đúng theo 24 giờ qua (mục 5.1)
