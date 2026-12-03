@@ -36,6 +36,7 @@ public sealed class UsersModule : IModule
         services.AddSingleton<IModelContributor, UsersModelContributor>();
         services.AddScoped<ISellerDirectory, SellerDirectory>();
         services.AddScoped<IPosterDirectory, PosterDirectory>();
+        services.AddScoped<IUserStats, UserStats>();
         services.AddScoped<IDataSeeder, UsersDemoSeeder>();
 
         services.AddHttpContextAccessor();
@@ -177,6 +178,33 @@ internal sealed class PosterDirectory(AppDbContext db, ConsentService consents) 
         return u is null
             ? null
             : new PosterStatus(u.Status == UserStatus.Active, u.Email, u.Phone, (await consents.PendingAsync(userId, ct)).Count > 0);
+    }
+}
+
+/// <summary>Số tài khoản mới theo kỳ cho dashboard quản trị (mục 7.5).</summary>
+internal sealed class UserStats(AppDbContext db) : IUserStats
+{
+    public async Task<IReadOnlyDictionary<DateOnly, int>> NewUsersAsync(string unit, DateOnly from, DateOnly toExclusive, CancellationToken ct)
+    {
+        var rows = await db.Database.SqlQueryRaw<PeriodCount>(
+            """
+            SELECT date_trunc(@unit, created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS period, count(*)::int AS count
+            FROM users.users
+            WHERE created_at >= (@from::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
+              AND created_at < (@to::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
+            GROUP BY 1
+            """,
+            new Npgsql.NpgsqlParameter("unit", unit),
+            new Npgsql.NpgsqlParameter("from", from),
+            new Npgsql.NpgsqlParameter("to", toExclusive))
+            .ToListAsync(ct);
+        return rows.ToDictionary(r => r.Period, r => r.Count);
+    }
+
+    private sealed class PeriodCount
+    {
+        public DateOnly Period { get; set; }
+        public int Count { get; set; }
     }
 }
 

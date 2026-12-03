@@ -1295,6 +1295,37 @@ namespace TuXinh.Persistence.Migrations
                     b.ToTable("listing_versions", "listings");
                 });
 
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.SearchTermDaily", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("TermKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("term_key");
+
+                    b.Property<int>("Searches")
+                        .HasColumnType("integer")
+                        .HasColumnName("searches");
+
+                    b.Property<string>("Term")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("term");
+
+                    b.Property<int>("ZeroResults")
+                        .HasColumnType("integer")
+                        .HasColumnName("zero_results");
+
+                    b.HasKey("Day", "TermKey")
+                        .HasName("pk_search_terms_daily");
+
+                    b.ToTable("search_terms_daily", "listings");
+                });
+
             modelBuilder.Entity("TuXinh.Modules.Users.Domain.Notification", b =>
                 {
                     b.Property<long>("Id")

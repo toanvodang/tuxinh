@@ -46,6 +46,8 @@ public sealed class ListingsModule : IModule
         services.AddScoped<IDomainEventHandler<ListingSold>, EngagementEventHandlers>();
         services.AddScoped<IDomainEventHandler<ListingPriceDropped>, EngagementEventHandlers>();
         services.AddScoped<ExpiryReminderJob>();
+        services.AddScoped<SearchTermRecorder>();
+        services.AddScoped<StatsService>();
         services.Configure<TurnstileOptions>(configuration.GetSection(TurnstileOptions.Section));
         services.AddHttpClient("turnstile", c => c.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<ICaptchaVerifier, TurnstileVerifier>();
@@ -131,6 +133,18 @@ public sealed class ListingsModule : IModule
             .WithName("RevealListingContact")
             .WithSummary("Lấy SĐT/Zalo người bán. Bắt đăng nhập hay không theo cấu hình contact.require_login.")
             .RequireRateLimiting(RateLimitPolicies.Contact);
+
+        // Từ khoá tìm kiếm cho dashboard (mục 7.5, 8): trình duyệt báo sau khi hiện trang kết quả (trang đó được cache).
+        api.MapPost("/events/search", async (SearchEventRequest body, HttpContext http, SearchTermRecorder recorder, CancellationToken ct) =>
+            {
+                var visitor = http.User.UserId() is { } uid ? $"u:{uid}" : $"{http.Connection.RemoteIpAddress}|{http.Request.Headers.UserAgent}";
+                await recorder.RecordAsync(body, visitor, ct);
+                return TypedResults.NoContent();
+            })
+            .WithTags("Listings")
+            .WithName("RecordSearch")
+            .WithSummary("Đếm 1 lượt tìm kiếm (từ khoá, có ra tin không). Không lưu người tìm.")
+            .RequireRateLimiting(RateLimitPolicies.Events);
 
         // Tin đã lưu (mục 6.5).
         var favorite = listings.MapGroup("/{seq:long}/favorite").RequireAuthorization().RequireRateLimiting(RateLimitPolicies.UserWrite);

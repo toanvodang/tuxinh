@@ -139,6 +139,14 @@ CI báo lỗi nếu đổi model mà quên tạo migration.
 
 Server test (staging) tự deploy khi push lên `main`: xem hướng dẫn cài đặt trong [deploy/README.md](deploy/README.md).
 
+Đo lường (mục 8) — chỉ bật ở production:
+
+- Google Analytics 4: tạo property, đặt `NEXT_PUBLIC_GA_ID=G-...` lúc build web (`--build-arg`). Không đặt thì không có GA, không có banner cookie.
+  Script GA chỉ nạp sau khi người dùng bấm "Đồng ý"; "Cài đặt cookie" ở chân trang để đổi ý. Nên khai báo các sự kiện
+  `post_listing`, `bump_listing`, `contact_seller` là "key event" trong GA4, và dimension tuỳ chỉnh `method`, `listing_status`.
+- Google Search Console: xác minh bằng bản ghi DNS (khuyên dùng) hoặc đặt `NEXT_PUBLIC_GSC_VERIFICATION`; khai báo `/sitemap.xml`.
+- Số liệu nghiệp vụ (tin mới, liên hệ, push, từ khoá...) không phụ thuộc GA: xem ở `/quan-tri/thong-ke`.
+
 Production (dự kiến):
 
 - 1 VPS Linux (Ubuntu 24.04), Docker Compose: web (Next standalone) + api + PostgreSQL; Cloudflare đứng trước, chỉ nhận traffic từ Cloudflare.
@@ -155,7 +163,7 @@ Production (dự kiến):
 | 4 | Đăng tin, xử lý ảnh, chặn tin trùng, giới hạn tin/ngày, làm mới tin | **Xong phần code**, API đã thử bằng curl với PostgreSQL + SeaweedFS thật; giao diện chưa thử trên trình duyệt thật. Chưa làm: email nhắc trước 3 ngày hết hạn (gộp vào email mốc 6), bật/tắt logo mờ trên trang quản trị (mốc 5, hiện chỉnh trong bảng `platform.settings`) |
 | 5 | Quản trị: duyệt tin, từ khoá cấm, báo cáo, nhật ký, cấu hình, 2FA, văn bản pháp lý | **Xong phần code** (nhánh `moc-5-quan-tri`), API đã thử bằng script với PostgreSQL + Mailpit thật (2FA, phân quyền, duyệt/từ chối hàng loạt, từ khoá, báo cáo + tự ẩn, khoá/mở khoá, gỡ/khôi phục, cấu hình, trang tĩnh + đồng ý lại, banner, menu, ghim, trigger nhật ký); giao diện mới build + curl, chưa thử trên trình duyệt thật. Chưa làm: dashboard thống kê + xuất CSV (mục 7.5, gộp mốc 6), chuông thông báo (mốc 6 — hiện gửi email ngay), bảng Hangfire production sau đăng nhập quản trị |
 
-| 6 | Yêu thích, theo dõi, thông báo, email gộp, chặn người dùng, dashboard, GA4 | **Đang làm** (nhánh `moc-6-tuong-tac`). Xong phần (a), API đã thử bằng script với PostgreSQL + Mailpit thật: lưu tin, theo dõi shop, chặn (chặn liên hệ 2 chiều), chuông thông báo, email gộp + hủy đăng ký (link và one-click), thông báo tin mới của shop theo dõi / tin đã lưu giảm giá / đã bán / tin sắp hết hạn (nhắc trước 3 ngày). Giao diện mới build + curl, chưa thử trình duyệt. Còn lại phần (b): dashboard thống kê + xuất CSV (mục 7.5), GA4 + banner đồng ý cookie (mục 8). "Tin khớp tìm kiếm đã lưu" chờ mốc 2 (lưu tìm kiếm). Sửa kèm lỗi mốc 4: sửa tin mà thêm ảnh mới bị lỗi 500 (khoá ảnh) |
+| 6 | Yêu thích, theo dõi, thông báo, email gộp, chặn người dùng, dashboard, GA4 | **Xong phần code** (nhánh `moc-6-tuong-tac`, đã gộp `main`). Phần (a), API đã thử bằng script với PostgreSQL + Mailpit thật: lưu tin, theo dõi shop, chặn (chặn liên hệ 2 chiều), chuông thông báo, email gộp + hủy đăng ký (link và one-click), thông báo tin mới của shop theo dõi / tin đã lưu giảm giá / đã bán / tin sắp hết hạn (nhắc trước 3 ngày). Phần (b): trang quản trị **Thống kê** (`/quan-tri/thong-ke`, mục 7.5) theo ngày/tuần/tháng giờ VN — người dùng mới, người bán hoạt động, tin mới, lượt push, xem/lưu/liên hệ, báo cáo, tin chờ duyệt, tỷ lệ người bán quay lại trong 30 ngày, liên hệ/tin, push/người bán, top danh mục/khu vực, top từ khoá + từ khoá không ra kết quả (bảng `listings.search_terms_daily`, trình duyệt gửi beacon `POST /events/search`), xuất CSV; GA4 chỉ nạp sau khi người dùng bấm đồng ý ở banner cookie (mục 8), sự kiện đăng ký / đăng tin / push / tìm kiếm / xem tin / liên hệ / yêu thích / chia sẻ, thẻ xác minh Search Console. API thống kê đã thử bằng script, giao diện mới build + curl, chưa thử trình duyệt. "Tin khớp tìm kiếm đã lưu" và sự kiện lưu tìm kiếm chờ mốc 2. Sửa kèm lỗi mốc 4: sửa tin mà thêm ảnh mới bị lỗi 500 (khoá ảnh) |
 
 ### Việc ngoài code
 

@@ -1803,10 +1803,16 @@ html.sheet-open {
   list-style: none;
 }
 
-.footer-links a {
+.footer-links a,
+.footer-links .footer-cookie {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
+}
+
+.footer-links .footer-cookie {
+  color: inherit;
+  font-weight: inherit;
 }
 
 .footer-theme {
@@ -3423,4 +3429,98 @@ a.notif-item:hover {
 .link-like:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* ---------------------------------------------------------------- Thống kê (mục 7.5) */
+
+.btn-sm {
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.filter-bar .inline-field .field {
+  flex: 0 0 auto;
+}
+
+.admin-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table th {
+  white-space: normal;
+  min-width: 72px;
+}
+
+.stat small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.stats-grid-2 {
+  display: grid;
+  gap: 16px;
+}
+
+.stats-grid-2 .admin-card {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.stats-grid-2 .admin-card p {
+  margin: 0;
+}
+
+@media (min-width: 1024px) {
+  .stats-grid-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------- Banner đồng ý cookie (mục 8) */
+
+.cookie-banner {
+  position: fixed;
+  z-index: 60;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--bottom-nav-h) + 12px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cookie-banner p {
+  margin: 0;
+}
+
+.cookie-banner .row-actions {
+  justify-content: flex-end;
+}
+
+@media (min-width: 768px) {
+  .cookie-banner {
+    left: 24px;
+    right: auto;
+    bottom: 24px;
+  }
 }

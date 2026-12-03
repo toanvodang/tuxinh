@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, Dancing_Script } from "next/font/google";
 import { BottomNav } from "@/components/BottomNav";
+import { CookieConsent } from "@/components/CookieConsent";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { themeInitScript } from "@/components/theme";
@@ -37,6 +38,8 @@ export const metadata: Metadata = {
     url: "/",
   },
   formatDetection: { telephone: false },
+  // Google Search Console (mục 8): xác minh bằng thẻ meta. Có thể xác minh bằng bản ghi DNS thay thế (khuyên dùng — phủ cả tên miền).
+  ...(process.env.NEXT_PUBLIC_GSC_VERIFICATION ? { verification: { google: process.env.NEXT_PUBLIC_GSC_VERIFICATION } } : {}),
 };
 
 export const viewport: Viewport = {
@@ -64,6 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main id="main">{children}</main>
         <Footer />
         <BottomNav />
+        <CookieConsent />
       </body>
     </html>
   );

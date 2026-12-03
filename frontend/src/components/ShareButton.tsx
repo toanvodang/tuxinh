@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { withUtm } from "@/lib/site";
+import { track } from "@/lib/analytics";
+import { parseListingSeq, withUtm } from "@/lib/site";
 import { ShareIcon } from "./Icons";
 
 /**
@@ -12,12 +13,15 @@ export function ShareButton({ url, title, variant = "link" }: { url: string; tit
   const [copied, setCopied] = useState(false);
 
   const share = async () => {
+    const seq = parseListingSeq(new URL(url).pathname.split("/").pop() ?? "") ?? undefined;
     try {
       if (navigator.share) {
         await navigator.share({ title, url: withUtm(url, "facebook") });
+        track({ name: "share", seq, method: "native" });
         return;
       }
       await navigator.clipboard.writeText(withUtm(url, "copy"));
+      track({ name: "share", seq, method: "copy" });
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {

@@ -247,3 +247,18 @@ public sealed class ListingReport
         ResolvedAt = now;
     }
 }
+
+/// <summary>
+/// Từ khoá tìm kiếm gom theo ngày giờ VN (mục 7.5, 8): top từ khoá và từ khoá không ra kết quả.
+/// Không lưu ai tìm gì — chỉ đếm. Khoá gộp là dạng không dấu (TermKey); Term là cách gõ gần nhất để hiển thị.
+/// </summary>
+public sealed class SearchTermDaily
+{
+    public DateOnly Day { get; set; }
+    public string TermKey { get; set; } = string.Empty;
+    public string Term { get; set; } = string.Empty;
+    public int Searches { get; set; }
+
+    /// <summary>Lượt tìm chỉ bằng từ khoá (không kèm bộ lọc khác) mà không ra tin nào.</summary>
+    public int ZeroResults { get; set; }
+}

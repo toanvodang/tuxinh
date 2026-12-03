@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { track } from "@/lib/analytics";
 import { ApiError, apiFetch, loadMe, useMe } from "@/lib/client";
 import { formatPrice } from "@/lib/format";
 import { listingPath } from "@/lib/site";
@@ -89,6 +90,7 @@ export function MyListings({ submittedSeq }: { submittedSeq: number | null }) {
     setMessage(null);
     try {
       await apiFetch(`/my/listings/${item.seq}${action === "delete" ? "" : `/${action}`}`, { method: action === "delete" ? "DELETE" : "POST" });
+      if (action === "bump") track({ name: "bump_listing", seq: item.seq });
       const done: Record<typeof action, string> = {
         bump: "Đã làm mới — tin lên đầu danh sách.",
         sold: "Đã đánh dấu đã bán.",

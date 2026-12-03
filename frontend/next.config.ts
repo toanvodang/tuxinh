@@ -5,6 +5,14 @@ const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
 const imageUrl = process.env.NEXT_PUBLIC_IMAGE_URL ?? "http://localhost:8333";
 // Cloudflare Turnstile (captcha khi đăng tin): script + khung thử thách.
 const turnstile = "https://challenges.cloudflare.com";
+// Google Analytics 4 (mục 8): chỉ mở các domain này khi có cấu hình GA. Script chỉ được nạp sau khi người dùng đồng ý cookie.
+const ga = process.env.NEXT_PUBLIC_GA_ID
+  ? {
+      script: " https://www.googletagmanager.com",
+      connect: " https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+      img: " https://*.google-analytics.com https://*.googletagmanager.com",
+    }
+  : { script: "", connect: "", img: "" };
 
 /**
  * Content-Security-Policy.
@@ -14,11 +22,11 @@ const turnstile = "https://challenges.cloudflare.com";
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${turnstile}` + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
+  `script-src 'self' 'unsafe-inline' ${turnstile}${ga.script}` + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${imageUrl} https://i.ytimg.com`,
+  `img-src 'self' data: blob: ${imageUrl} https://i.ytimg.com${ga.img}`,
   "font-src 'self'",
-  `connect-src 'self' ${apiUrl}`,
+  `connect-src 'self' ${apiUrl}${ga.connect}`,
   `frame-src https://www.youtube-nocookie.com ${turnstile}`,
   "object-src 'none'",
   "base-uri 'self'",

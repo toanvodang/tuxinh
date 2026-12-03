@@ -43,6 +43,13 @@ public interface IPosterDirectory
     Task<PosterStatus?> GetAsync(Guid userId, CancellationToken ct);
 }
 
+/// <summary>Số liệu tài khoản cho dashboard quản trị (mục 7.5).</summary>
+public interface IUserStats
+{
+    /// <summary>Số tài khoản mới theo kỳ. Khoá = ngày đầu kỳ theo giờ VN (date_trunc <paramref name="unit"/>: day | week | month).</summary>
+    Task<IReadOnlyDictionary<DateOnly, int>> NewUsersAsync(string unit, DateOnly from, DateOnly toExclusive, CancellationToken ct);
+}
+
 /// <summary>Tài khoản bị quản trị khoá: module Listings tạm ẩn tin đang hiển thị của người này.</summary>
 public sealed record UserLocked(Guid UserId, DateTimeOffset OccurredAt) : IDomainEvent;
 

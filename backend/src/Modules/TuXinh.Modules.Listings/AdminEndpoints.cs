@@ -46,6 +46,10 @@ internal static class AdminListingsEndpoints
         moderation.MapGet("/moderation/summary", async (AdminListingsService s, CancellationToken ct) => TypedResults.Ok(await s.GetSummaryAsync(ct)))
             .WithName("AdminModerationSummary");
 
+        moderation.MapGet("/stats", (string? unit, DateOnly? from, DateOnly? to, StatsService s, CancellationToken ct) => s.GetAsync(unit, from, to, ct))
+            .WithName("AdminStats")
+            .WithSummary("Dashboard thống kê (mục 7.5). unit: day | week | month; from/to: yyyy-MM-dd theo giờ VN, tự làm tròn về đầu kỳ.");
+
         moderation.MapGet("/moderation/reasons", async (AdminListingsService s, CancellationToken ct) => TypedResults.Ok(await s.GetReasonsAsync(ct)))
             .WithName("AdminReasonTemplates");
 

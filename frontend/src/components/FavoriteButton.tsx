@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { track } from "@/lib/analytics";
 import { ApiError } from "@/lib/client";
 import { toggleFavorite, useEngagement } from "@/lib/engagement";
 import { HeartIcon } from "./Icons";
@@ -40,6 +41,7 @@ export function FavoriteButton({
     try {
       const res = await toggleFavorite(seq);
       setCount(res.favoriteCount);
+      if (!saved) track({ name: "add_to_wishlist", seq });
     } catch (e) {
       setError(e instanceof ApiError ? e.problem.title : "Có lỗi xảy ra, vui lòng thử lại.");
     }

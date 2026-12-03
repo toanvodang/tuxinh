@@ -193,5 +193,12 @@ internal sealed class ListingsModelContributor : IModelContributor
             b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<SearchTermDaily>(b =>
+        {
+            b.ToTable("search_terms_daily", Schema);
+            b.HasKey(x => new { x.Day, x.TermKey });
+            b.Property(x => x.TermKey).HasMaxLength(80);
+            b.Property(x => x.Term).HasMaxLength(80);
+        });
     }
 }

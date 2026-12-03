@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { SITE_NAME } from "@/lib/site";
+import { CookieSettingsLink } from "./CookieConsent";
 import { ThemeToggle } from "./ThemeToggle";
 
 // Link mặc định khi API chưa chạy / lỗi (menu do biên tập sửa trong trang quản trị, mục 7.2).
@@ -29,6 +30,7 @@ export async function Footer() {
               {l.url.startsWith("/") ? <Link href={l.url}>{l.label}</Link> : <a href={l.url} rel="noopener noreferrer" target="_blank">{l.label}</a>}
             </li>
           ))}
+          <CookieSettingsLink />
         </ul>
       </div>
     </footer>

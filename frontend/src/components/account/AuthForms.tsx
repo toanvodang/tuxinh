@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { track } from "@/lib/analytics";
 import { ApiError, apiFetch, externalLoginUrl, safeNext, setMe } from "@/lib/client";
 import type { AuthResponse, LoginProvider } from "@/lib/types";
 
@@ -219,6 +220,7 @@ export function RegisterForm({ next }: { next: string }) {
         },
       });
       setMe(res.user);
+      track({ name: "sign_up", method: "email" });
       router.replace(target === "/" ? "/tai-khoan?welcome=1" : target);
     });
   };
@@ -294,6 +296,7 @@ export function CompleteSignupForm({ ticket, next }: { ticket: string; next: str
         },
       });
       setMe(res.user);
+      if (info.provider === "facebook" || info.provider === "zalo") track({ name: "sign_up", method: info.provider });
       const target = safeNext(next);
       router.replace(target === "/" ? "/tai-khoan?welcome=1" : target);
     });

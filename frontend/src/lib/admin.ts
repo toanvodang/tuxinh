@@ -340,3 +340,40 @@ export function toLocalInput(value: string | null): string {
 export function fromLocalInput(value: string): string | null {
   return value ? new Date(value).toISOString() : null;
 }
+
+/** Dashboard thống kê (mục 7.5) — khớp StatsReport bên API (Listings/Application/StatsService.cs). */
+export type StatsUnit = "day" | "week" | "month";
+
+export type StatsRow = {
+  period: string;
+  newUsers: number;
+  activeSellers: number;
+  newListings: number;
+  bumps: number;
+  bumpSellers: number;
+  views: number;
+  favorites: number;
+  contacts: number;
+  reports: number;
+  visibleListings: number;
+  firstTimeSellers: number;
+  returningSellers: number;
+  sellersStillOpen: number;
+};
+
+export type StatsTopItem = { key: string; name: string; newListings: number; views: number; contacts: number };
+export type StatsTerm = { term: string; searches: number; zeroResults: number };
+
+export type StatsReport = {
+  unit: StatsUnit;
+  from: string;
+  to: string;
+  generatedAt: string;
+  pendingNow: number;
+  rows: StatsRow[];
+  totals: { activeSellers: number; bumpSellers: number; visibleListings: number };
+  topCategories: StatsTopItem[];
+  topProvinces: StatsTopItem[];
+  topTerms: StatsTerm[];
+  zeroResultTerms: StatsTerm[];
+};

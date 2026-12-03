@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { track } from "@/lib/analytics";
 import { ApiError, apiFetch } from "@/lib/client";
 import { ChatIcon, PhoneIcon } from "./Icons";
 
@@ -35,6 +36,7 @@ export function ContactActions({ seq, loginHref, variant }: { seq: number; login
     setLoading(false);
 
     if (result.ok) {
+      track({ name: "contact_seller", seq, method: "reveal" });
       setContact(result.contact);
       if (!result.contact.phone && !result.contact.zaloUrl) setMessage("Người bán đã ẩn thông tin liên hệ.");
     } else if (result.loginRequired) {
@@ -48,7 +50,12 @@ export function ContactActions({ seq, loginHref, variant }: { seq: number; login
 
   const call =
     contact?.phone ? (
-      <a href={`tel:${contact.phone}`} className={`btn btn-primary${variant === "row" ? " btn-rect" : ""}`} rel="nofollow">
+      <a
+        href={`tel:${contact.phone}`}
+        className={`btn btn-primary${variant === "row" ? " btn-rect" : ""}`}
+        rel="nofollow"
+        onClick={() => track({ name: "contact_seller", seq, method: "call" })}
+      >
         <PhoneIcon size={20} /> {formatPhone(contact.phone)}
       </a>
     ) : (
@@ -63,7 +70,13 @@ export function ContactActions({ seq, loginHref, variant }: { seq: number; login
     );
 
   const chat = zalo ? (
-    <a href={zalo} className={`btn btn-outline${variant === "row" ? " btn-rect" : ""}`} target="_blank" rel="nofollow noopener noreferrer">
+    <a
+      href={zalo}
+      className={`btn btn-outline${variant === "row" ? " btn-rect" : ""}`}
+      target="_blank"
+      rel="nofollow noopener noreferrer"
+      onClick={() => track({ name: "contact_seller", seq, method: "zalo" })}
+    >
       <ChatIcon size={20} /> Zalo
     </a>
   ) : (

@@ -48,7 +48,11 @@ export function AdminHome() {
       <p className="muted">
         Mọi thao tác trong trang quản trị đều được ghi nhật ký (người làm, đối tượng, giá trị trước/sau, thời điểm, IP) và không sửa/xoá được.
       </p>
-      <p className="muted">Thống kê theo ngày/tuần/tháng, xuất CSV: mốc 6.</p>
+      {moderates && (
+        <p>
+          <Link href="/quan-tri/thong-ke">Thống kê theo ngày/tuần/tháng, xuất CSV →</Link>
+        </p>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { track } from "@/lib/analytics";
 import { ApiError, apiFetch, apiUpload, loadMe, useMe } from "@/lib/client";
 import { formatPrice } from "@/lib/format";
 import { listingPath } from "@/lib/site";
@@ -370,6 +371,7 @@ export function ListingEditor({ tree, provinces, editSeq }: { tree: CategoryTree
       const result = editSeq
         ? await apiFetch<SubmitResult>(`/my/listings/${editSeq}`, { method: "PUT", body })
         : await apiFetch<SubmitResult>("/my/listings", { method: "POST", body });
+      if (!editSeq) track({ name: "post_listing", seq: result.seq, status: result.status });
       router.push(result.status === "Active" ? listingPath(result) : `/tin-cua-toi?da-gui=${result.seq}`);
     } catch (e) {
       setSubmitting(false);
@@ -912,6 +914,7 @@ function DuplicateBox({ duplicate }: { duplicate: DuplicateInfo }) {
                 setState("busy");
                 try {
                   await apiFetch(`/my/listings/${duplicate.seq}/bump`, { method: "POST" });
+                  track({ name: "bump_listing", seq: duplicate.seq });
                   setState("done");
                 } catch (e) {
                   setState(e instanceof ApiError ? e.problem.title : "Không làm mới được, vui lòng thử lại.");

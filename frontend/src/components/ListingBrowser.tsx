@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { api } from "@/lib/api";
-import { hasActiveFilters, toApiQuery, type SearchParams } from "@/lib/listingQuery";
+import { first, hasActiveFilters, toApiQuery, type SearchParams } from "@/lib/listingQuery";
 import { categoryPath } from "@/lib/site";
 import type { CategoryDetail } from "@/lib/types";
 import { EmptyResults } from "./EmptyResults";
@@ -10,6 +10,7 @@ import { FilterSheet } from "./FilterSheet";
 import { ListingCard } from "./ListingCard";
 import { LoadMore } from "./LoadMore";
 import { NearMeButton } from "./NearMeButton";
+import { SearchTracker } from "./SearchTracker";
 
 /** Trang danh sách dùng chung cho danh mục và tìm kiếm. Bộ lọc: thanh trái (desktop), bảng trượt (mobile/tablet). */
 export async function ListingBrowser({
@@ -32,6 +33,8 @@ export async function ListingBrowser({
   const filterProps = { action: basePath, params, attributes, provinces: provinces ?? [] };
   // Đổi khi bộ lọc trên URL đổi: dựng lại bảng lọc mobile (đóng lại), bỏ các tin đã "Xem thêm".
   const filterKey = query.toString();
+  // Chỉ trang tìm kiếm có từ khoá, chỉ trang đầu (Xem thêm không tính thêm lượt tìm).
+  const q = first(params, "q")?.trim() ?? "";
 
   return (
     <div className="container">
@@ -59,6 +62,8 @@ export async function ListingBrowser({
           ))}
         </nav>
       )}
+
+      {q && page != null && <SearchTracker q={q} hasResults={items.length > 0} filtered={filtered || !!category} />}
 
       <div className="list-layout" style={{ marginTop: category ? 8 : 24 }}>
         <aside className="filter-aside only-desktop">

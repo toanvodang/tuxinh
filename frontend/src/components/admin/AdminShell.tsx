@@ -15,6 +15,7 @@ export function useAdminRole(): AdminRole {
 
 const NAV: { href: string; label: string; roles: AdminRole[] }[] = [
   { href: "/quan-tri", label: "Tổng quan", roles: ["admin", "moderator", "editor"] },
+  { href: "/quan-tri/thong-ke", label: "Thống kê", roles: ["admin", "moderator"] },
   { href: "/quan-tri/duyet-tin", label: "Duyệt tin", roles: ["admin", "moderator"] },
   { href: "/quan-tri/bao-cao", label: "Báo cáo vi phạm", roles: ["admin", "moderator"] },
   { href: "/quan-tri/tin-dang", label: "Tin đăng", roles: ["admin", "moderator"] },
