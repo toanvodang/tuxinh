@@ -200,5 +200,18 @@ internal sealed class ListingsModelContributor : IModelContributor
             b.Property(x => x.TermKey).HasMaxLength(80);
             b.Property(x => x.Term).HasMaxLength(80);
         });
+
+        modelBuilder.Entity<SavedSearch>(b =>
+        {
+            b.ToTable("saved_searches", Schema);
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+            b.Property(x => x.Name).HasMaxLength(80);
+            b.Property(x => x.WebUrl).HasMaxLength(600);
+            b.Property(x => x.ApiQuery).HasMaxLength(1000);
+            b.HasIndex(x => new { x.UserId, x.ApiQuery }).IsUnique().HasDatabaseName("ux_saved_searches_user_query");
+            // Job thông báo chỉ quét tìm kiếm còn bật thông báo.
+            b.HasIndex(x => x.CheckedAt).HasFilter("notify").HasDatabaseName("ix_saved_searches_notify");
+        });
     }
 }

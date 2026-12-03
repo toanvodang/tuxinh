@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { api } from "@/lib/api";
-import { first, hasActiveFilters, toApiQuery, type SearchParams } from "@/lib/listingQuery";
+import { criteriaQuery, first, hasActiveFilters, selected, toApiQuery, type SearchParams } from "@/lib/listingQuery";
 import { categoryPath } from "@/lib/site";
 import type { CategoryDetail } from "@/lib/types";
 import { EmptyResults } from "./EmptyResults";
@@ -10,6 +10,7 @@ import { FilterSheet } from "./FilterSheet";
 import { ListingCard } from "./ListingCard";
 import { LoadMore } from "./LoadMore";
 import { NearMeButton } from "./NearMeButton";
+import { SaveSearchButton } from "./SaveSearchButton";
 import { SearchTracker } from "./SearchTracker";
 
 /** Trang danh sách dùng chung cho danh mục và tìm kiếm. Bộ lọc: thanh trái (desktop), bảng trượt (mobile/tablet). */
@@ -25,16 +26,24 @@ export async function ListingBrowser({
   category?: CategoryDetail | null;
 }) {
   const query = toApiQuery(params, category?.category.slug);
-  const [page, provinces] = await Promise.all([api.search(query), api.provinces()]);
+  const province = first(params, "province");
+  const [page, provinces, wards] = await Promise.all([
+    api.search(query),
+    api.provinces(),
+    province && /^[a-z0-9-]{1,80}$/.test(province) ? api.wards(province) : Promise.resolve(null),
+  ]);
   const items = page?.items ?? [];
   const attributes = category?.attributes ?? [];
   const filtered = hasActiveFilters(params);
 
-  const filterProps = { action: basePath, params, attributes, provinces: provinces ?? [] };
+  const categorySlug = category?.category.slug;
+  const filterProps = { action: basePath, params, attributes, provinces: provinces ?? [], wards: wards ?? [], categorySlug };
   // Đổi khi bộ lọc trên URL đổi: dựng lại bảng lọc mobile (đóng lại), bỏ các tin đã "Xem thêm".
   const filterKey = query.toString();
   // Chỉ trang tìm kiếm có từ khoá, chỉ trang đầu (Xem thêm không tính thêm lượt tìm).
   const q = first(params, "q")?.trim() ?? "";
+  const fuzzy = page?.fuzzy ?? false;
+  const saveName = searchName(params, category?.category.name, provinces?.find((p) => p.code === province)?.name);
 
   return (
     <div className="container">
@@ -63,7 +72,8 @@ export async function ListingBrowser({
         </nav>
       )}
 
-      {q && page != null && <SearchTracker q={q} hasResults={items.length > 0} filtered={filtered || !!category} />}
+      {/* Kết quả gần đúng vẫn tính là "không ra": nhu cầu thật chưa có hàng khớp (dashboard mục 7.5). */}
+      {q && page != null && <SearchTracker q={q} hasResults={items.length > 0 && !fuzzy} filtered={filtered || !!category} />}
 
       <div className="list-layout" style={{ marginTop: category ? 8 : 24 }}>
         <aside className="filter-aside only-desktop">
@@ -76,6 +86,9 @@ export async function ListingBrowser({
             <div>
               <h1 id="list-title">{title}</h1>
               {filtered && <p className="list-sub">Đang áp dụng bộ lọc</p>}
+              <Suspense>
+                <SaveSearchButton apiQuery={criteriaQuery(query).toString()} name={saveName} />
+              </Suspense>
             </div>
             <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
               <Suspense>
@@ -101,6 +114,11 @@ export async function ListingBrowser({
             />
           ) : (
             <>
+              {fuzzy && (
+                <p className="notice" role="status">
+                  Không có tin đúng với “{q}”. Đang hiện các tin gần giống — có thể bạn gõ nhầm?
+                </p>
+              )}
               <div className="grid">
                 {items.map((card, i) => (
                   <ListingCard key={card.seq} card={card} eager={i < 2} />
@@ -114,4 +132,23 @@ export async function ListingBrowser({
       </div>
     </div>
   );
+}
+
+/** Tên gợi ý khi lưu tìm kiếm: “váy hoa” · Đầm · Hà Nội · size M, L · ≤ 300k. */
+function searchName(params: SearchParams, categoryName?: string, provinceName?: string): string {
+  const parts: string[] = [];
+  const q = first(params, "q")?.trim();
+  if (q) parts.push(`“${q}”`);
+  if (categoryName) parts.push(categoryName);
+  if (provinceName) parts.push(provinceName);
+  const sizes = [...selected(params, "a.size"), ...selected(params, "a.shoe_size")];
+  if (sizes.length) parts.push(`size ${sizes.join(", ")}`);
+  const k = (v?: string) => (v && /^[0-9]+$/.test(v) ? `${Math.round(Number(v) / 1000)}k` : null);
+  const lo = k(first(params, "priceMin"));
+  const hi = k(first(params, "priceMax"));
+  if (lo && hi) parts.push(`${lo}–${hi}`);
+  else if (hi) parts.push(`≤ ${hi}`);
+  else if (lo) parts.push(`≥ ${lo}`);
+  const name = parts.join(" · ") || "Tất cả tin";
+  return name.length > 80 ? `${name.slice(0, 79)}…` : name;
 }

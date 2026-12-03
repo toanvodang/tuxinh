@@ -3,14 +3,14 @@ import type {
   CategoryDetail,
   CategoryTreeNode,
   ContentPage,
-  CursorPage,
   HomeFeed,
-  ListingCard,
   ListingDetail,
+  ListingSearchPage,
   PageVersionSummary,
   Province,
   SellerProfile,
   SiteContent,
+  Ward,
 } from "./types";
 
 /**
@@ -75,7 +75,11 @@ export const api = {
 
   /** Danh sách có lọc: trang noindex, render theo yêu cầu; lỗi thì hiện thông báo thay vì trang lỗi. */
   search: (query: URLSearchParams) =>
-    getJson<CursorPage<ListingCard>>(`/listings?${query.toString()}`, { revalidate: 30, softFail: true }),
+    getJson<ListingSearchPage>(`/listings?${query.toString()}`, { revalidate: 30, softFail: true }),
+
+  /** Phường/xã của 1 tỉnh (bộ lọc khu vực, mục 3.2). */
+  wards: (provinceCode: string) =>
+    getJson<Ward[]>(`/locations/provinces/${encodeURIComponent(provinceCode)}/wards`, { revalidate: 3600, tags: ["catalog"], softFail: true }),
 
   /** Menu + banner đang trong khung giờ (mục 7.2). Lỗi thì ẩn, không hỏng trang. */
   site: () => getJson<SiteContent>("/content/site", { revalidate: 60, tags: ["content"], softFail: true }),

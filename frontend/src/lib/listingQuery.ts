@@ -1,6 +1,6 @@
 export type SearchParams = Record<string, string | string[] | undefined>;
 
-const PASS_THROUGH = ["q", "province", "ward", "priceMin", "priceMax", "sort", "photos", "lat", "lng", "radiusKm"] as const;
+const PASS_THROUGH = ["q", "province", "ward", "priceMin", "priceMax", "sort", "photos", "verified", "lat", "lng", "radiusKm"] as const;
 
 function values(v: string | string[] | undefined): string[] {
   if (v == null) return [];
@@ -125,4 +125,36 @@ export function selected(params: SearchParams, key: string): string[] {
 
 export function first(params: SearchParams, key: string): string | undefined {
   return values(params[key])[0];
+}
+
+/** URLSearchParams (form, URL) → SearchParams (giữ nhiều giá trị cùng tên, vd nhiều size). */
+export function toSearchParams(p: URLSearchParams): SearchParams {
+  const out: Record<string, string[]> = {};
+  for (const [k, v] of p.entries()) (out[k] ??= []).push(v);
+  return out;
+}
+
+/** Tham số API là "điều kiện tìm" (không tính sắp xếp, phân trang) — khớp SavedSearchService.Canonical bên API. */
+const CRITERIA = new Set(["q", "category", "province", "ward", "priceMin", "priceMax", "photos", "verified", "lat", "lng", "radiusKm"]);
+
+/** Khoá so sánh 2 bộ lọc phía API (đã giải mã, sắp theo tên): biết trang đang xem đã được lưu hay chưa. */
+export function criteriaKey(apiQuery: URLSearchParams | string): string {
+  const p = typeof apiQuery === "string" ? new URLSearchParams(apiQuery) : apiQuery;
+  const map = new Map<string, string[]>();
+  for (const [k, v] of p.entries()) {
+    if (!CRITERIA.has(k) && !k.startsWith("a.") && !k.startsWith("r.")) continue;
+    const list = values(v);
+    if (list.length) map.set(k, [...(map.get(k) ?? []), ...list]);
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${k}=${v.join(",")}`)
+    .join("&");
+}
+
+/** Bỏ limit / cursor / sort: phần API query được lưu khi "Lưu tìm kiếm". */
+export function criteriaQuery(apiQuery: URLSearchParams): URLSearchParams {
+  const q = new URLSearchParams(apiQuery);
+  for (const k of ["limit", "cursor", "sort", "fuzzy"]) q.delete(k);
+  return q;
 }

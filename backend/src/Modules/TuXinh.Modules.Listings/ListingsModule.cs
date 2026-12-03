@@ -48,6 +48,10 @@ public sealed class ListingsModule : IModule
         services.AddScoped<ExpiryReminderJob>();
         services.AddScoped<SearchTermRecorder>();
         services.AddScoped<StatsService>();
+        services.AddScoped<ListingSearchRunner>();
+        services.AddScoped<SearchSuggestService>();
+        services.AddScoped<SavedSearchService>();
+        services.AddScoped<SavedSearchAlertJob>();
         services.Configure<TurnstileOptions>(configuration.GetSection(TurnstileOptions.Section));
         services.AddHttpClient("turnstile", c => c.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<ICaptchaVerifier, TurnstileVerifier>();
@@ -65,7 +69,7 @@ public sealed class ListingsModule : IModule
 
         var listings = api.MapGroup("/listings").WithTags("Listings");
 
-        listings.MapGet("/", async Task<IResult> (HttpRequest request, ListingQueryParser parser, IListingSearch search, CancellationToken ct) =>
+        listings.MapGet("/", async Task<IResult> (HttpRequest request, ListingQueryParser parser, ListingSearchRunner runner, CancellationToken ct) =>
             {
                 var (query, errors, _) = await parser.ParseAsync(request.Query, ct);
                 if (query is null)
@@ -73,11 +77,32 @@ public sealed class ListingsModule : IModule
                     return TypedResults.ValidationProblem(errors);
                 }
 
-                return TypedResults.Ok(await search.SearchAsync(query, ct));
+                return TypedResults.Ok(await runner.SearchAsync(query, ct));
             })
             .WithName("SearchListings")
-            .WithSummary("Danh sách tin có lọc, sắp xếp, phân trang keyset.")
+            .WithSummary("Danh sách tin có lọc, sắp xếp, phân trang keyset. Từ khoá không ra tin → tự tìm gần đúng (fuzzy: true, 1 trang).")
             .WithPublicCache(30);
+
+        listings.MapGet("/count", async Task<IResult> (HttpRequest request, ListingQueryParser parser, ListingSearchRunner runner, CancellationToken ct) =>
+            {
+                var (query, errors, _) = await parser.ParseAsync(request.Query, ct);
+                if (query is null)
+                {
+                    return TypedResults.ValidationProblem(errors);
+                }
+
+                return TypedResults.Ok(await runner.CountAsync(query, ct));
+            })
+            .WithName("CountListings")
+            .WithSummary("Số tin khớp bộ lọc (tối đa 1000) để hiện \"Xem N tin\" trước khi áp dụng. Cùng tham số với GET /listings.")
+            .WithPublicCache(30);
+
+        api.MapGet("/search/suggest", async (string? q, SearchSuggestService s, CancellationToken ct) =>
+                TypedResults.Ok(await s.SuggestAsync(q, ct)))
+            .WithTags("Listings")
+            .WithName("SuggestSearch")
+            .WithSummary("Gợi ý khi gõ: danh mục khớp tên + từ khoá hay được tìm (có ra tin).")
+            .WithPublicCache(300);
 
         listings.MapGet("/{seq:long}", async Task<IResult> (long seq, ListingQueries queries, CancellationToken ct) =>
                 await queries.GetDetailAsync(seq, ct) is { } detail ? TypedResults.Ok(detail) : TypedResults.NotFound())
@@ -167,6 +192,30 @@ public sealed class ListingsModule : IModule
             .WithName("GetMyFavoriteSeqs")
             .WithSummary("Seq các tin đã lưu (để tô trái tim trên thẻ tin).");
 
+        // Tìm kiếm đã lưu (mục 3.5).
+        var saved = api.MapGroup("/me/saved-searches").WithTags("Saved searches").RequireAuthorization()
+            .AddEndpointFilter(async (ctx, next) =>
+            {
+                ctx.HttpContext.Response.Headers.CacheControl = "no-store";
+                return await next(ctx);
+            });
+        saved.MapGet("/", async (HttpContext http, SavedSearchService s, CancellationToken ct) =>
+                TypedResults.Ok(await s.ListAsync(http.User.UserId()!.Value, ct)))
+            .WithName("GetSavedSearches");
+        saved.MapPost("/", (SaveSearchRequest body, HttpContext http, SavedSearchService s, CancellationToken ct) =>
+                s.CreateAsync(http.User.UserId()!.Value, body, ct))
+            .WithName("SaveSearch")
+            .WithSummary("Lưu bộ lọc hiện tại. Đã lưu bộ lọc này rồi thì trả bản cũ.")
+            .RequireRateLimiting(RateLimitPolicies.UserWrite);
+        saved.MapPatch("/{id:long}", (long id, UpdateSavedSearchRequest body, HttpContext http, SavedSearchService s, CancellationToken ct) =>
+                s.UpdateAsync(http.User.UserId()!.Value, id, body, ct))
+            .WithName("UpdateSavedSearch")
+            .RequireRateLimiting(RateLimitPolicies.UserWrite);
+        saved.MapDelete("/{id:long}", (long id, HttpContext http, SavedSearchService s, CancellationToken ct) =>
+                s.DeleteAsync(http.User.UserId()!.Value, id, ct))
+            .WithName("DeleteSavedSearch")
+            .RequireRateLimiting(RateLimitPolicies.UserWrite);
+
         MapSellers(api);
         SellerEndpoints.Map(api);
         ReportEndpoints.Map(api);
@@ -191,6 +240,7 @@ public sealed class ListingsModule : IModule
             jobs.AddOrUpdate<ExpireListingsJob>("listings-expire", j => j.RunAsync(CancellationToken.None), "*/15 * * * *");
             jobs.AddOrUpdate<CleanupOrphanUploadsJob>("listings-orphan-uploads", j => j.RunAsync(CancellationToken.None), Cron.Hourly);
             jobs.AddOrUpdate<ExpiryReminderJob>("listings-expiry-reminder", j => j.RunAsync(CancellationToken.None), "20 * * * *");
+            jobs.AddOrUpdate<SavedSearchAlertJob>("listings-saved-search-alerts", j => j.RunAsync(CancellationToken.None), "40 * * * *");
         }
     }
 }

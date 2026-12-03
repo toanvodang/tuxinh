@@ -262,3 +262,35 @@ public sealed class SearchTermDaily
     /// <summary>Lượt tìm chỉ bằng từ khoá (không kèm bộ lọc khác) mà không ra tin nào.</summary>
     public int ZeroResults { get; set; }
 }
+
+/// <summary>
+/// Tìm kiếm đã lưu (mục 3.5): bộ lọc hiện tại + nhận thông báo khi có tin mới khớp (chuông + email gộp, tối đa 1 email/ngày).
+/// Lưu cả URL trang web (để mở lại) và query của API (để job tìm tin mới khớp).
+/// </summary>
+public sealed class SavedSearch
+{
+    private SavedSearch() { }
+
+    public SavedSearch(Guid userId, string name, string webUrl, string apiQuery, DateTimeOffset now)
+    {
+        UserId = userId;
+        Name = name;
+        WebUrl = webUrl;
+        ApiQuery = apiQuery;
+        Notify = true;
+        CreatedAt = now;
+        CheckedAt = now;
+    }
+
+    public long Id { get; private set; }
+    public Guid UserId { get; private set; }
+    public string Name { get; set; } = string.Empty;
+    public string WebUrl { get; private set; } = string.Empty;
+    public string ApiQuery { get; private set; } = string.Empty;
+    public bool Notify { get; set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>Mốc đã báo tới: lần chạy sau chỉ báo tin hiển thị lần đầu sau mốc này.</summary>
+    public DateTimeOffset CheckedAt { get; set; }
+    public DateTimeOffset? LastNotifiedAt { get; set; }
+}

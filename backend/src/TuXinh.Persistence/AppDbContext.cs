@@ -22,6 +22,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IEnumer
         modelBuilder.HasPostgresExtension("postgis");
         modelBuilder.HasPostgresExtension("pg_trgm");
         modelBuilder.HasPostgresExtension("unaccent");
+        // levenshtein(): tìm gần đúng theo từng từ (mục 3.3, PostgresListingSearch).
+        modelBuilder.HasPostgresExtension("fuzzystrmatch");
 
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         modelBuilder.ApplyConfiguration(new Settings.AppSettingConfiguration());

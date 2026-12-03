@@ -9,7 +9,8 @@ namespace TuXinh.Modules.Listings.Application;
 
 /// <summary>
 /// Đọc bộ lọc từ query string (bộ lọc nằm trên URL để chia sẻ được, mục 3.2):
-/// <c>?q=dam&amp;category=dam-du-tiec&amp;province=ha-noi&amp;priceMin=100000&amp;a.size=M,L&amp;r.waist_cm=64-70&amp;lat=..&amp;lng=..&amp;radiusKm=5&amp;sort=newest&amp;cursor=..</c>.
+/// <c>?q=dam&amp;category=dam-du-tiec&amp;province=ha-noi&amp;priceMin=100000&amp;a.size=M,L&amp;r.waist_cm=64-70&amp;lat=..&amp;lng=..&amp;radiusKm=5&amp;photos=1&amp;verified=1&amp;sort=newest&amp;cursor=..</c>.
+/// <c>fuzzy=1</c>: trang tìm gần đúng (API tự chuyển khi tìm đúng từ khoá không ra tin).
 /// Chỉ nhận thuộc tính admin đánh dấu "dùng lọc" và giá trị có trong danh sách lựa chọn.
 /// </summary>
 internal sealed partial class ListingQueryParser(ICatalogReader catalog, ISellerDirectory sellers)
@@ -157,6 +158,8 @@ internal sealed partial class ListingQueryParser(ICatalogReader catalog, ISeller
             Longitude = lng,
             RadiusKm = radius,
             WithPhotosOnly = Str(qs, "photos") is "1" or "true",
+            VerifiedSellersOnly = Str(qs, "verified") is "1" or "true",
+            Fuzzy = text is not null && Str(qs, "fuzzy") is "1",
             SellerId = sellerId,
             Sort = sort,
             Cursor = Str(qs, "cursor"),

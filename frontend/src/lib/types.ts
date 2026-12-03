@@ -21,6 +21,26 @@ export type ListingCard = {
 
 export type CursorPage<T> = { items: T[]; nextCursor: string | null };
 
+/** GET /listings. fuzzy: tìm đúng từ khoá không ra tin → đang hiện kết quả gần đúng (chịu lỗi gõ, chỉ 1 trang). */
+export type ListingSearchPage = CursorPage<ListingCard> & { fuzzy: boolean };
+
+/** GET /listings/count: "Xem N tin" trước khi áp dụng bộ lọc. */
+export type ListingCount = { count: number; capped: boolean; fuzzy: boolean };
+
+/** GET /search/suggest. category: mở thẳng danh mục; term: tìm từ khoá. */
+export type SearchSuggestion = { text: string; kind: "category" | "term"; url: string | null };
+
+/** Tìm kiếm đã lưu (mục 3.5). */
+export type SavedSearch = {
+  id: number;
+  name: string;
+  url: string;
+  apiQuery: string;
+  notify: boolean;
+  createdAt: string;
+  lastNotifiedAt: string | null;
+};
+
 export type CategoryTreeNode = {
   name: string;
   slug: string;

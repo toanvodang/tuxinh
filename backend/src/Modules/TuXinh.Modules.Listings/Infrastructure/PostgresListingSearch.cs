@@ -27,103 +27,14 @@ internal sealed class PostgresListingSearch(
 
     public async Task<CursorPage<ListingCard>> SearchAsync(ListingSearchQuery query, CancellationToken ct)
     {
-        var where = new List<string> { "l.status = 'Active'" };
-        var parameters = new List<NpgsqlParameter>();
-
-        string P(object value, NpgsqlDbType? type = null)
+        if (query.Fuzzy)
         {
-            var name = $"@p{parameters.Count}";
-            parameters.Add(type is { } t ? new NpgsqlParameter(name, t) { Value = value } : new NpgsqlParameter(name, value));
-            return name;
+            return await FuzzySearchAsync(query, ct);
         }
 
-        if (query.CategoryIds is { Count: > 0 } categoryIds)
-        {
-            where.Add($"l.category_id = ANY({P(categoryIds.ToArray(), NpgsqlDbType.Array | NpgsqlDbType.Uuid)})");
-        }
-
-        if (query.ProvinceCode is { } province)
-        {
-            where.Add($"l.province_code = {P(province)}");
-        }
-
-        if (query.WardCode is { } ward)
-        {
-            where.Add($"l.ward_code = {P(ward)}");
-        }
-
-        if (query.PriceMin is { } min)
-        {
-            where.Add($"l.price >= {P(min)}");
-        }
-
-        if (query.PriceMax is { } max)
-        {
-            where.Add($"l.price <= {P(max)}");
-        }
-
-        if (query.WithPhotosOnly)
-        {
-            where.Add("l.image_count > 0");
-        }
-
-        if (query.SellerId is { } sellerId)
-        {
-            where.Add($"l.seller_id = {P(sellerId)}");
-        }
-
-        if (query.ExcludeListingId is { } excluded)
-        {
-            where.Add($"l.id <> {P(excluded)}");
-        }
-
-        // Từ khoá: mỗi từ (đã bỏ dấu) phải xuất hiện. "dam du tiec" khớp "Đầm đen dự tiệc".
-        // Chịu lỗi gõ (similarity) sẽ thêm ở mốc 2.
-        foreach (var token in VietnameseText.Normalize(query.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6))
-        {
-            var escaped = token.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
-            where.Add($"l.search_text ILIKE {P($"%{escaped}%")}");
-        }
-
-        // Thuộc tính chọn: OR các giá trị trong cùng thuộc tính, AND giữa các thuộc tính. Mỗi vế dùng được index GIN.
-        foreach (var (code, values) in query.Selects)
-        {
-            var ors = values.Select(v =>
-            {
-                // Màu sắc là mảng: {"color":["black"]} @> vẫn khớp khi tin có nhiều màu.
-                var json = code == "color"
-                    ? JsonSerializer.Serialize(new Dictionary<string, string[]> { [code] = [v] })
-                    : JsonSerializer.Serialize(new Dictionary<string, string> { [code] = v });
-                return $"l.attributes @> {P(json, NpgsqlDbType.Jsonb)}";
-            });
-            where.Add($"({string.Join(" OR ", ors)})");
-        }
-
-        foreach (var (code, range) in query.Ranges)
-        {
-            var value = $"(CASE WHEN jsonb_typeof(l.attributes -> {P(code)}) = 'number' THEN (l.attributes ->> {P(code)})::numeric END)";
-            if (range.Min is { } rmin)
-            {
-                where.Add($"{value} >= {P(rmin)}");
-            }
-
-            if (range.Max is { } rmax)
-            {
-                where.Add($"{value} <= {P(rmax)}");
-            }
-        }
-
-        Point? origin = null;
-        string? originSql = null;
-        if (query.HasLocation)
-        {
-            origin = Geo.CreatePoint(new Coordinate(query.Longitude!.Value, query.Latitude!.Value));
-            originSql = $"ST_SetSRID(ST_MakePoint({P(query.Longitude.Value)}, {P(query.Latitude.Value)}), 4326)::geography";
-            if (query.RadiusKm is { } radius)
-            {
-                where.Add($"ST_DWithin(l.location, {originSql}, {P(radius * 1000d)})");
-            }
-        }
+        var f = Build(query);
+        var where = f.Where;
+        string P(object value, NpgsqlDbType? type = null) => f.Param(value, type);
 
         // Keyset: chỉ lấy dòng "sau" dòng cuối trang trước, theo đúng thứ tự sắp xếp.
         var cursor = KeysetCursor.TryDecode(query.Cursor, query.Sort);
@@ -138,8 +49,8 @@ internal sealed class PostgresListingSearch(
                 case ListingSorts.PriceDesc when decimal.TryParse(cursorValue, CultureInfo.InvariantCulture, out var price):
                     where.Add($"(l.price, l.seq) < ({P(price)}, {P(cursorSeq)})");
                     break;
-                case ListingSorts.Nearest when originSql is not null && double.TryParse(cursorValue, CultureInfo.InvariantCulture, out var distance):
-                    where.Add($"(ST_Distance(l.location, {originSql}), l.seq) > ({P(distance)}, {P(cursorSeq)})");
+                case ListingSorts.Nearest when f.OriginSql is not null && double.TryParse(cursorValue, CultureInfo.InvariantCulture, out var distance):
+                    where.Add($"(ST_Distance(l.location, {f.OriginSql}), l.seq) > ({P(distance)}, {P(cursorSeq)})");
                     break;
                 case ListingSorts.Newest when DateTimeOffset.TryParse(cursorValue, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var bumped):
                     where.Add($"(l.bumped_at, l.seq) < ({P(bumped.ToUniversalTime(), NpgsqlDbType.TimestampTz)}, {P(cursorSeq)})");
@@ -148,7 +59,8 @@ internal sealed class PostgresListingSearch(
         }
 
         var sql = $"SELECT * FROM listings.listings AS l WHERE {string.Join(" AND ", where)}";
-        var filtered = db.Set<Listing>().FromSqlRaw(sql, parameters.Cast<object>().ToArray()).AsNoTracking();
+        var filtered = db.Set<Listing>().FromSqlRaw(sql, f.Parameters.Cast<object>().ToArray()).AsNoTracking();
+        var origin = f.Origin;
 
         var ordered = query.Sort switch
         {
@@ -196,5 +108,187 @@ internal sealed class PostgresListingSearch(
         }
 
         return new CursorPage<ListingCard>(items, next);
+    }
+
+    public async Task<int> CountAsync(ListingSearchQuery query, int cap, CancellationToken ct)
+    {
+        var f = Build(query);
+        // Dừng đếm ở cap + 1 dòng: "1000+ tin" là đủ, không quét hết bảng cho bộ lọc rộng.
+        var sql = $"""
+            SELECT count(*)::int AS "Value"
+            FROM (SELECT 1 FROM listings.listings AS l WHERE {string.Join(" AND ", f.Where)} LIMIT {cap + 1}) x
+            """;
+        return (await db.Database.SqlQueryRaw<int>(sql, f.Parameters.Cast<object>().ToArray()).ToListAsync(ct)).Single();
+    }
+
+    /// <summary>Tìm gần đúng: lọc như thường, từ khoá so bằng độ giống (pg_trgm word_similarity), giống nhất trước, 1 trang.</summary>
+    private async Task<CursorPage<ListingCard>> FuzzySearchAsync(ListingSearchQuery query, CancellationToken ct)
+    {
+        var f = Build(query);
+        var sql = $"""
+            SELECT l.seq AS "Value"
+            FROM listings.listings AS l
+            WHERE {string.Join(" AND ", f.Where)}
+            ORDER BY {f.SimilaritySql ?? "0"} DESC, l.bumped_at DESC, l.seq DESC
+            LIMIT {query.Limit}
+            """;
+        var seqs = await db.Database.SqlQueryRaw<long>(sql, f.Parameters.Cast<object>().ToArray()).ToListAsync(ct);
+        var items = await cards.LoadBySeqsAsync(db.Set<Listing>().Where(l => l.Status == ListingStatus.Active), seqs, ct);
+        return new CursorPage<ListingCard>(items, null);
+    }
+
+    private sealed class Filter
+    {
+        public List<string> Where { get; } = ["l.status = 'Active'"];
+        public List<NpgsqlParameter> Parameters { get; } = [];
+        public Point? Origin { get; set; }
+        public string? OriginSql { get; set; }
+        public string? SimilaritySql { get; set; }
+
+        public string Param(object value, NpgsqlDbType? type = null)
+        {
+            var name = $"@p{Parameters.Count}";
+            Parameters.Add(type is { } t ? new NpgsqlParameter(name, t) { Value = value } : new NpgsqlParameter(name, value));
+            return name;
+        }
+    }
+
+    private static Filter Build(ListingSearchQuery query)
+    {
+        var f = new Filter();
+        var where = f.Where;
+        string P(object value, NpgsqlDbType? type = null) => f.Param(value, type);
+
+        if (query.CategoryIds is { Count: > 0 } categoryIds)
+        {
+            where.Add($"l.category_id = ANY({P(categoryIds.ToArray(), NpgsqlDbType.Array | NpgsqlDbType.Uuid)})");
+        }
+
+        if (query.ProvinceCode is { } province)
+        {
+            where.Add($"l.province_code = {P(province)}");
+        }
+
+        if (query.WardCode is { } ward)
+        {
+            where.Add($"l.ward_code = {P(ward)}");
+        }
+
+        if (query.PriceMin is { } min)
+        {
+            where.Add($"l.price >= {P(min)}");
+        }
+
+        if (query.PriceMax is { } max)
+        {
+            where.Add($"l.price <= {P(max)}");
+        }
+
+        if (query.WithPhotosOnly)
+        {
+            where.Add("l.image_count > 0");
+        }
+
+        // Người bán đã xác thực SĐT (mục 3.2, 6.4). Đọc chéo schema users chỉ để lọc; khi chuyển tìm kiếm sang
+        // Meilisearch thì cờ này nằm sẵn trong document của tin.
+        if (query.VerifiedSellersOnly)
+        {
+            where.Add("EXISTS (SELECT 1 FROM users.users u WHERE u.id = l.seller_id AND u.phone_verified_at IS NOT NULL)");
+        }
+
+        if (query.SellerId is { } sellerId)
+        {
+            where.Add($"l.seller_id = {P(sellerId)}");
+        }
+
+        if (query.ExcludeSellerId is { } excludedSeller)
+        {
+            where.Add($"l.seller_id <> {P(excludedSeller)}");
+        }
+
+        if (query.ExcludeListingId is { } excluded)
+        {
+            where.Add($"l.id <> {P(excluded)}");
+        }
+
+        if (query.PublishedAfter is { } after)
+        {
+            where.Add($"l.published_at > {P(after.ToUniversalTime(), NpgsqlDbType.TimestampTz)}");
+        }
+
+        var text = VietnameseText.Normalize(query.Text);
+        if (query.Fuzzy && text.Length > 0)
+        {
+            // Lỗi gõ nhỏ (mục 3.3), xét từng từ khoá với từng chữ của tin (đã bỏ dấu). Một từ khoá "khớp" khi:
+            // - từ ≤ 2 ký tự: trùng hẳn một chữ ("ao" không kéo theo "khoac", "cao");
+            // - từ ≥ 3 ký tự: nằm trong một chữ, hoặc sai 1 ký tự (≥ 5 ký tự: 2), hoặc đảo chữ ("hao" → "hoa", "khaoc" → "khoac").
+            // Tin phải khớp ít nhất một nửa số từ khoá; xếp theo số từ khớp rồi độ giống cả câu.
+            // Không dùng được index (levenshtein theo từng chữ) nhưng chỉ chạy khi tìm đúng không ra tin, trên tin đang hiển thị;
+            // khi dữ liệu lớn thì chuyển sang Meilisearch (đã chừa IListingSearch).
+            var tokens = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct().Take(6).ToArray();
+            var toks = P(tokens, NpgsqlDbType.Array | NpgsqlDbType.Text);
+            var hits = $"""
+                (SELECT count(*) FROM unnest({toks}) t WHERE EXISTS (
+                    SELECT 1 FROM unnest(string_to_array(l.search_text, ' ')) w
+                    WHERE w = t
+                       OR (length(t) >= 3 AND (
+                              strpos(w, t) > 0
+                           OR levenshtein_less_equal(w, t, 2) <= CASE WHEN length(t) >= 5 THEN 2 ELSE 1 END
+                           OR (length(w) = length(t) AND levenshtein_less_equal(w, t, 2) = 2
+                               AND (SELECT string_agg(c, '' ORDER BY c) FROM regexp_split_to_table(w, '') c)
+                                 = (SELECT string_agg(c, '' ORDER BY c) FROM regexp_split_to_table(t, '') c))))))
+                """;
+            where.Add($"{hits} * 2 >= {P(tokens.Length)}");
+            f.SimilaritySql = $"{hits} DESC, word_similarity({P(text)}, l.search_text)";
+        }
+        else
+        {
+            // Từ khoá: mỗi từ (đã bỏ dấu) phải xuất hiện. "dam du tiec" khớp "Đầm đen dự tiệc".
+            foreach (var token in text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6))
+            {
+                var escaped = token.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+                where.Add($"l.search_text ILIKE {P($"%{escaped}%")}");
+            }
+        }
+
+        // Thuộc tính chọn: OR các giá trị trong cùng thuộc tính, AND giữa các thuộc tính. Mỗi vế dùng được index GIN.
+        foreach (var (code, values) in query.Selects)
+        {
+            var ors = values.Select(v =>
+            {
+                // Màu sắc là mảng: {"color":["black"]} @> vẫn khớp khi tin có nhiều màu.
+                var json = code == "color"
+                    ? JsonSerializer.Serialize(new Dictionary<string, string[]> { [code] = [v] })
+                    : JsonSerializer.Serialize(new Dictionary<string, string> { [code] = v });
+                return $"l.attributes @> {P(json, NpgsqlDbType.Jsonb)}";
+            });
+            where.Add($"({string.Join(" OR ", ors)})");
+        }
+
+        foreach (var (code, range) in query.Ranges)
+        {
+            var value = $"(CASE WHEN jsonb_typeof(l.attributes -> {P(code)}) = 'number' THEN (l.attributes ->> {P(code)})::numeric END)";
+            if (range.Min is { } rmin)
+            {
+                where.Add($"{value} >= {P(rmin)}");
+            }
+
+            if (range.Max is { } rmax)
+            {
+                where.Add($"{value} <= {P(rmax)}");
+            }
+        }
+
+        if (query.HasLocation)
+        {
+            f.Origin = Geo.CreatePoint(new Coordinate(query.Longitude!.Value, query.Latitude!.Value));
+            f.OriginSql = $"ST_SetSRID(ST_MakePoint({P(query.Longitude.Value)}, {P(query.Latitude.Value)}), 4326)::geography";
+            if (query.RadiusKm is { } radius)
+            {
+                where.Add($"ST_DWithin(l.location, {f.OriginSql}, {P(radius * 1000d)})");
+            }
+        }
+
+        return f;
     }
 }

@@ -5,16 +5,23 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/client";
 import { useEngagement } from "@/lib/engagement";
-import type { CursorPage, ListingCard as Card, RelatedUser } from "@/lib/types";
+import type { CursorPage, ListingCard as Card, RelatedUser, SavedSearch } from "@/lib/types";
 import { ListingCard } from "../ListingCard";
 
-type Tab = "listings" | "sellers";
+type Tab = "listings" | "sellers" | "searches";
 
-/** /yeu-thich: tin đã lưu + shop đang theo dõi (mục 6.5). Phải đăng nhập. */
+const initialTab = (): Tab => {
+  if (typeof window === "undefined") return "listings";
+  const t = new URLSearchParams(window.location.search).get("tab");
+  return t === "sellers" || t === "searches" ? t : "listings";
+};
+
+/** /yeu-thich: tin đã lưu + shop đang theo dõi (mục 6.5) + tìm kiếm đã lưu (mục 3.5). Phải đăng nhập. */
 export function SavedPage() {
   const router = useRouter();
   const { status } = useEngagement();
-  const [tab, setTab] = useState<Tab>("listings");
+  // ?tab=searches: link "Quản lý" từ nút Lưu tìm kiếm. Trang hiện "Đang tải…" trước nên không lệch lúc hydrate.
+  const [tab, setTab] = useState<Tab>(initialTab);
 
   useEffect(() => {
     if (status === "guest") router.replace("/dang-nhap?next=%2Fyeu-thich");
@@ -32,8 +39,11 @@ export function SavedPage() {
         <button type="button" role="tab" className="btn btn-outline" aria-selected={tab === "sellers"} onClick={() => setTab("sellers")}>
           Shop đang theo dõi
         </button>
+        <button type="button" role="tab" className="btn btn-outline" aria-selected={tab === "searches"} onClick={() => setTab("searches")}>
+          Tìm kiếm đã lưu
+        </button>
       </div>
-      <div role="tabpanel">{tab === "listings" ? <SavedListings /> : <FollowedSellers />}</div>
+      <div role="tabpanel">{tab === "listings" ? <SavedListings /> : tab === "sellers" ? <FollowedSellers /> : <SavedSearches />}</div>
     </>
   );
 }
@@ -132,6 +142,74 @@ function FollowedSellers() {
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+function SavedSearches() {
+  const [list, setList] = useState<SavedSearch[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fail = (e: unknown) => setError(e instanceof ApiError ? e.problem.title : "Có lỗi xảy ra, vui lòng thử lại.");
+
+  useEffect(() => {
+    apiFetch<SavedSearch[]>("/me/saved-searches").then(setList).catch(fail);
+  }, []);
+
+  const toggle = async (s: SavedSearch) => {
+    try {
+      const updated = await apiFetch<SavedSearch>(`/me/saved-searches/${s.id}`, { method: "PATCH", body: { notify: !s.notify } });
+      setList((l) => l?.map((x) => (x.id === s.id ? updated : x)) ?? null);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const remove = async (s: SavedSearch) => {
+    if (!window.confirm(`Xoá tìm kiếm “${s.name}”?`)) return;
+    try {
+      await apiFetch(`/me/saved-searches/${s.id}`, { method: "DELETE" });
+      setList((l) => l?.filter((x) => x.id !== s.id) ?? null);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  if (error && !list) return <p className="form-message">{error}</p>;
+  if (!list) return <p className="muted">Đang tải…</p>;
+  if (list.length === 0)
+    return (
+      <p className="muted">
+        Bạn chưa lưu tìm kiếm nào. Tìm hoặc lọc tin (size, giá, khu vực…), rồi bấm “Lưu tìm kiếm” — có tin mới khớp, Tủ Xinh sẽ báo cho bạn (chuông
+        thông báo + email gộp, tối đa 1 email/ngày). <Link href="/tim-kiem">Tìm tin</Link>
+      </p>
+    );
+
+  return (
+    <>
+      {error && <p className="form-message">{error}</p>}
+      <ul className="saved-search-list">
+        {list.map((s) => (
+          <li key={s.id}>
+            <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+              <Link href={s.url}>{s.name}</Link>
+              <small className="muted">
+                Lưu ngày {new Date(s.createdAt).toLocaleDateString("vi-VN")}
+                {s.lastNotifiedAt ? ` · báo tin mới lần cuối ${new Date(s.lastNotifiedAt).toLocaleDateString("vi-VN")}` : ""}
+              </small>
+            </div>
+            <div className="row-actions">
+              <label style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 44 }}>
+                <input type="checkbox" checked={s.notify} onChange={() => toggle(s)} style={{ width: 20, height: 20 }} />
+                Báo tin mới
+              </label>
+              <button type="button" className="btn btn-outline" onClick={() => remove(s)}>
+                Xoá
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">Tối đa 20 tìm kiếm. Tắt email loại này ở Tài khoản → Cài đặt; chuông thông báo vẫn hiện.</p>
     </>
   );
 }

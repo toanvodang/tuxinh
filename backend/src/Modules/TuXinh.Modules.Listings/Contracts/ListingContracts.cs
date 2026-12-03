@@ -107,7 +107,21 @@ public sealed record ListingSearchQuery
     public double? Longitude { get; init; }
     public double? RadiusKm { get; init; }
     public bool WithPhotosOnly { get; init; }
+
+    /// <summary>Chỉ tin của người bán đã xác thực số điện thoại (mục 3.2).</summary>
+    public bool VerifiedSellersOnly { get; init; }
     public Guid? ExcludeListingId { get; init; }
+
+    /// <summary>Không lấy tin của người này (thông báo tìm kiếm đã lưu: bỏ tin của chính người lưu).</summary>
+    public Guid? ExcludeSellerId { get; init; }
+
+    /// <summary>Chỉ tin hiển thị lần đầu sau mốc này (thông báo "có tin mới khớp tìm kiếm đã lưu").</summary>
+    public DateTimeOffset? PublishedAfter { get; init; }
+
+    /// <summary>
+    /// Tìm gần đúng (chịu lỗi gõ, mục 3.3): dùng khi tìm đúng từ khoá không ra tin nào. Sắp theo độ giống, chỉ 1 trang.
+    /// </summary>
+    public bool Fuzzy { get; init; }
 
     /// <summary>Chỉ tin của một người bán (trang /shop/{username}). Guid.Empty = người bán không tồn tại → không có tin.</summary>
     public Guid? SellerId { get; init; }
@@ -130,6 +144,9 @@ public sealed record ContactInfo(string? Phone, string? ZaloUrl);
 public interface IListingSearch
 {
     Task<CursorPage<ListingCard>> SearchAsync(ListingSearchQuery query, CancellationToken ct);
+
+    /// <summary>Đếm số tin khớp (bộ lọc "Xem N tin" trước khi áp dụng), tối đa <paramref name="cap"/> + 1.</summary>
+    Task<int> CountAsync(ListingSearchQuery query, int cap, CancellationToken ct);
 }
 
 /// <summary>
