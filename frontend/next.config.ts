@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080";
 // Kho ảnh: dev là SeaweedFS (localhost:8333), production là tên miền ảnh trên Cloudflare R2.
-const imageUrl = process.env.NEXT_PUBLIC_IMAGE_URL ?? "http://localhost:8333";
+const imageUrl = process.env.NEXT_PUBLIC_IMAGE_URL || "http://localhost:8333";
 // Cloudflare Turnstile (captcha khi đăng tin): script + khung thử thách.
 const turnstile = "https://challenges.cloudflare.com";
 // Google Analytics 4 (mục 8): chỉ mở các domain này khi có cấu hình GA. Script chỉ được nạp sau khi người dùng đồng ý cookie.

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { track } from "@/lib/analytics";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080";
 
 /**
  * Ghi 1 lượt tìm kiếm (mục 7.5, 8) khi trang kết quả hiện ra: đếm cho dashboard quản trị (top từ khoá, từ khoá không ra kết quả)

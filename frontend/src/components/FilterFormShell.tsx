@@ -16,7 +16,7 @@ import {
 import { cleanFilterParams, filterStateKey, toApiQuery, toSearchParams } from "@/lib/listingQuery";
 import type { ListingCount } from "@/lib/types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080";
 
 /** Sự kiện các ô tự dựng (khu vực, phường/xã) phát lên form khi đổi giá trị — ô ẩn không có sự kiện "change". */
 export const FILTER_CHANGE_EVENT = "tx-filter-change";

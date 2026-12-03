@@ -10,7 +10,7 @@ import type { Me } from "./types";
  * - Trình duyệt không biết có cookie hay không (HttpOnly), nên giữ cờ "đã đăng nhập" trong localStorage để khách
  *   không phải gọi /me (và nhận 401) ở mỗi trang.
  */
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080";
 const FLAG = "tx_logged_in";
 
 export type Problem = {

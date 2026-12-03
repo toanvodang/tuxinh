@@ -7,7 +7,7 @@ import type { SearchSuggestion } from "@/lib/types";
 
 export type SearchInputProps = InputHTMLAttributes<HTMLInputElement>;
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080";
 const RECENT_KEY = "tx_recent_searches";
 const MAX_RECENT = 8;
 

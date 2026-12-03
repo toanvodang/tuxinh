@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { CursorPage, ListingCard as Card } from "@/lib/types";
 import { ListingCard } from "./ListingCard";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080";
 
 /** "Xem thêm": lấy trang kế bằng con trỏ keyset (không dùng OFFSET — mục 5.2). */
 export function LoadMore({ query, initialCursor }: { query: string; initialCursor: string | null }) {

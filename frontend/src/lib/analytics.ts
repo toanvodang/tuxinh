@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
  * Lượt xem trang: GA4 tự ghi khi URL đổi (Enhanced measurement → "Page changes based on browser history events"),
  * nên không phải gọi tay khi chuyển trang trong Next.
  */
-export const GA_ID = process.env.NEXT_PUBLIC_GA_ID ?? "";
+export const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "";
 
 const KEY = "tx_cookie_consent";
 const OPEN_EVENT = "tx:cookie-settings";

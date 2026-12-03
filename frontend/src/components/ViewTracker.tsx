@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { track } from "@/lib/analytics";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080";
 
 /**
  * Ghi 1 lượt xem sau khi người dùng ở lại trang ~1,5 giây (bỏ qua bot lướt nhanh / bấm nhầm).

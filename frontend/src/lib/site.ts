@@ -3,7 +3,7 @@ export const SITE_TAGLINE = "Món xinh tìm chủ mới.";
 export const SITE_DESCRIPTION =
   "Chợ pass đồ thời trang nữ: đăng tin và làm mới tin miễn phí, tìm theo size, số đo và khu vực gần bạn.";
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 
 /** URL tin thống nhất (dùng cho SEO, chia sẻ, và deep link app mobile sau này — mục 10). */
 export function listingPath(listing: { slug: string; seq: number }): string {

@@ -5,7 +5,7 @@ import type { Province, Ward } from "@/lib/types";
 import { FILTER_CHANGE_EVENT } from "./FilterFormShell";
 import { ProvinceCombobox } from "./ProvinceCombobox";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080";
 
 /**
  * Lọc khu vực (mục 3.2): tỉnh/thành (gõ để chọn) → phường/xã (mô hình 2 cấp mới). Đổi tỉnh thì bỏ phường đang chọn

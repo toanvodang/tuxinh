@@ -51,7 +51,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npx tsc --noEmit
+      # PageProps / LayoutProps là kiểu Next sinh ra trong .next/types: phải sinh trước khi chạy tsc (máy dev có sẵn .next nên không lộ lỗi).
+      - run: npm run typecheck
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
