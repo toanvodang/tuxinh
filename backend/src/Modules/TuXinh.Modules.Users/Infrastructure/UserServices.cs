@@ -1,6 +1,7 @@
 using Hangfire;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TuXinh.Modules.Users.Application;
@@ -74,16 +75,18 @@ internal sealed class UnlockExpiredAccountsJob(AppDbContext db, TimeProvider clo
 /// <summary>
 /// Cấp vai trò quản trị viên đầu tiên (Auth:BootstrapAdminEmails) khi hệ thống chưa có quản trị viên nào.
 /// Development: thêm 3 tài khoản quản trị mẫu (quản trị / kiểm duyệt / biên tập), mật khẩu chung tài khoản mẫu.
+/// CHỈ Development, kể cả khi bật dữ liệu mẫu: mật khẩu mẫu nằm trong README, ở staging (API mở ra Internet) thì ai cũng
+/// đăng nhập được rồi tự cài 2FA của mình → chiếm quyền quản trị. Staging cấp quyền bằng Auth:BootstrapAdminEmails.
 /// </summary>
 internal sealed class AdminBootstrapSeeder(IOptions<AuthOptions> options, IPasswordHasher<User> hasher, ConsentService consents, TimeProvider clock,
-    ILogger<AdminBootstrapSeeder> logger) : IDataSeeder
+    IHostEnvironment environment, ILogger<AdminBootstrapSeeder> logger) : IDataSeeder
 {
     public int Order => 25;
 
     public async Task SeedAsync(AppDbContext db, bool includeDemoData, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        if (includeDemoData)
+        if (includeDemoData && environment.IsDevelopment())
         {
             (string Email, string Name, string Username, string Role)[] staff =
             [

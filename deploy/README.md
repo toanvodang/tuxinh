@@ -31,8 +31,11 @@ ssh root@<IP> 'bash /root/server-setup.sh'
 ```bash
 scp deploy/staging/docker-compose.yml deploy/staging/Caddyfile deploy/staging/.env.example deploy@<IP>:/opt/tuxinh/
 ssh deploy@<IP>
-cd /opt/tuxinh && mv .env.example .env && chmod 600 .env && nano .env   # điền DOMAIN, POSTGRES_PASSWORD, BASIC_AUTH_*
+cd /opt/tuxinh && mv .env.example .env && chmod 600 .env && nano .env   # điền DOMAIN, POSTGRES_PASSWORD, BASIC_AUTH_*, JWT_SIGNING_KEY, R2_*, SMTP_*, ADMIN_EMAIL
 ```
+
+Bắt buộc để chạy được đủ chức năng: `JWT_SIGNING_KEY` (đăng nhập), `R2_*` + `IMAGE_BASE_URL` (đăng tin có ảnh), `SMTP_*` (xác thực email — chưa xác thực thì không đăng tin được và không thành quản trị viên).
+Tài khoản quản trị mẫu (`quan-tri@example.com`...) **không** có trên staging: đăng ký bằng `ADMIN_EMAIL`, xác thực email, rồi `docker compose restart api`.
 
 ### 5. Key riêng cho GitHub Actions deploy
 
@@ -52,7 +55,8 @@ Repo → **Settings → Secrets and variables → Actions**:
 |---|---|---|
 | Variable | `STAGING_DOMAIN` | tên miền gốc, vd `tuxinh.vn` |
 | Variable | `STAGING_HOST` | IP server |
-| Variable | `STAGING_IMAGE_URL` | (để trống tới mốc 4) |
+| Variable | `STAGING_IMAGE_URL` | tên miền công khai của bucket R2 (giống `IMAGE_BASE_URL` trong `.env`) |
+| Variable | `STAGING_TURNSTILE_SITE_KEY` | (tuỳ chọn) site key Cloudflare Turnstile |
 | Secret | `STAGING_SSH_KEY` | nội dung file `tuxinh_deploy` (khoá bí mật) |
 | Secret | `STAGING_SSH_KNOWN_HOSTS` | dòng in ra từ `ssh-keyscan` ở bước 5 |
 

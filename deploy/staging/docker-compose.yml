@@ -54,6 +54,8 @@ services:
       Auth__Jwt__SigningKey: ${JWT_SIGNING_KEY:?Thiếu JWT_SIGNING_KEY trong .env}
       Auth__WebBaseUrl: https://staging.${DOMAIN}
       Auth__ApiBaseUrl: https://api-staging.${DOMAIN}
+      # Quản trị viên đầu tiên: đăng ký + xác thực email bằng địa chỉ này rồi khởi động lại api (chỉ cấp khi chưa có quản trị viên nào).
+      Auth__BootstrapAdminEmails__0: ${ADMIN_EMAIL:-}
       Auth__Facebook__AppId: ${FACEBOOK_APP_ID:-}
       Auth__Facebook__AppSecret: ${FACEBOOK_APP_SECRET:-}
       Auth__Zalo__AppId: ${ZALO_APP_ID:-}
