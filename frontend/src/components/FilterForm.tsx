@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { first, selected, urlFilterKey, type SearchParams } from "@/lib/listingQuery";
+import { DELIVERY_OPTIONS, first, selected, urlFilterKey, type SearchParams } from "@/lib/listingQuery";
 import type { AttributeDto, Province, Ward } from "@/lib/types";
 import { ApplyButton, FilterFormShell } from "./FilterFormShell";
 import { PlaceFilter } from "./PlaceFilter";
@@ -157,6 +157,28 @@ export function FilterForm({
               style={{ width: 20, height: 20 }}
             />
             Người bán đã xác thực SĐT
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Hình thức giao</legend>
+          <div className="option-grid">
+            {DELIVERY_OPTIONS.map((o) => (
+              <label key={o.value} className="option">
+                <input type="checkbox" name="delivery" value={o.value} defaultChecked={selected(params, "delivery").includes(o.value)} />
+                <span>{o.label}</span>
+              </label>
+            ))}
+          </div>
+          <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+            <input
+              type="checkbox"
+              name="freeship"
+              value="1"
+              defaultChecked={first(params, "freeship") === "1"}
+              style={{ width: 20, height: 20 }}
+            />
+            Freeship (người bán trả phí ship)
           </label>
         </fieldset>
 

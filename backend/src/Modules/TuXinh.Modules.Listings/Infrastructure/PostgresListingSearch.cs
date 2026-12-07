@@ -196,6 +196,16 @@ internal sealed class PostgresListingSearch(
             where.Add("EXISTS (SELECT 1 FROM users.users u WHERE u.id = l.seller_id AND u.phone_verified_at IS NOT NULL)");
         }
 
+        if (query.DeliveryMask != 0)
+        {
+            where.Add($"(l.delivery & {P(query.DeliveryMask, NpgsqlDbType.Smallint)}) <> 0");
+        }
+
+        if (query.FreeShippingOnly)
+        {
+            where.Add($"l.shipping_fee = {P(nameof(ShippingFeePayer.Seller))}");
+        }
+
         if (query.SellerId is { } sellerId)
         {
             where.Add($"l.seller_id = {P(sellerId)}");

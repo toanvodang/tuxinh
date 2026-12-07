@@ -1,6 +1,19 @@
 export type SearchParams = Record<string, string | string[] | undefined>;
 
-const PASS_THROUGH = ["q", "province", "ward", "priceMin", "priceMax", "sort", "photos", "verified", "lat", "lng", "radiusKm"] as const;
+const PASS_THROUGH = ["q", "province", "ward", "priceMin", "priceMax", "sort", "photos", "verified", "freeship", "lat", "lng", "radiusKm"] as const;
+
+/** Hình thức giao hàng (khớp DeliveryCodes bên API). */
+export const DELIVERY_OPTIONS = [
+  { value: "meetup", label: "Gặp trực tiếp" },
+  { value: "cod", label: "Ship COD" },
+  { value: "prepaid", label: "Ship, chuyển khoản trước" },
+] as const;
+
+export const SHIPPING_FEE_OPTIONS = [
+  { value: "buyer", label: "Người mua trả" },
+  { value: "seller", label: "Người bán trả (freeship)" },
+  { value: "negotiable", label: "Thoả thuận" },
+] as const;
 
 function values(v: string | string[] | undefined): string[] {
   if (v == null) return [];
@@ -72,6 +85,11 @@ export function toApiQuery(params: SearchParams, categorySlug?: string, limit = 
     if (v) q.set(key, v);
   }
 
+  // Nhiều ô tích cùng tên (delivery=meetup&delivery=cod) → API nhận delivery=meetup,cod.
+  const known = new Set<string>(DELIVERY_OPTIONS.map((o) => o.value));
+  const delivery = [...new Set(values(params.delivery))].filter((v) => known.has(v));
+  if (delivery.length) q.set("delivery", delivery.join(","));
+
   const ranges = new Map<string, { min?: string; max?: string }>();
   for (const [key, raw] of Object.entries(params)) {
     if (key.startsWith("a.")) {
@@ -135,7 +153,21 @@ export function toSearchParams(p: URLSearchParams): SearchParams {
 }
 
 /** Tham số API là "điều kiện tìm" (không tính sắp xếp, phân trang) — khớp SavedSearchService.Canonical bên API. */
-const CRITERIA = new Set(["q", "category", "province", "ward", "priceMin", "priceMax", "photos", "verified", "lat", "lng", "radiusKm"]);
+const CRITERIA = new Set([
+  "q",
+  "category",
+  "province",
+  "ward",
+  "priceMin",
+  "priceMax",
+  "photos",
+  "verified",
+  "delivery",
+  "freeship",
+  "lat",
+  "lng",
+  "radiusKm",
+]);
 
 /** Khoá so sánh 2 bộ lọc phía API (đã giải mã, sắp theo tên): biết trang đang xem đã được lưu hay chưa. */
 export function criteriaKey(apiQuery: URLSearchParams | string): string {

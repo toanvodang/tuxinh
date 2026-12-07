@@ -51,6 +51,8 @@ public sealed record SellerProfile(
     string BuyerWarningLevel);
 
 /// <param name="BuyerWarningLevel">"strong" khi người bán mới dưới 7 ngày hoặc chưa xác thực SĐT (mục 5.4), ngược lại "normal".</param>
+/// <param name="Delivery">meetup / cod / prepaid; rỗng = tin cũ chưa khai báo.</param>
+/// <param name="ShippingFee">buyer / seller / negotiable; null khi không ship.</param>
 public sealed record ListingDetail(
     long Seq,
     string Slug,
@@ -58,6 +60,8 @@ public sealed record ListingDetail(
     string Description,
     decimal Price,
     bool IsNegotiable,
+    IReadOnlyList<string> Delivery,
+    string? ShippingFee,
     string Status,
     IReadOnlyList<CategoryDto> Breadcrumb,
     IReadOnlyList<ListingAttributeValue> Attributes,
@@ -110,6 +114,12 @@ public sealed record ListingSearchQuery
 
     /// <summary>Chỉ tin của người bán đã xác thực số điện thoại (mục 3.2).</summary>
     public bool VerifiedSellersOnly { get; init; }
+
+    /// <summary>Mã bit <c>DeliveryMethods</c>: tin nhận ít nhất một trong các hình thức giao này. 0 = không lọc.</summary>
+    public short DeliveryMask { get; init; }
+
+    /// <summary>Chỉ tin người bán trả phí ship (freeship).</summary>
+    public bool FreeShippingOnly { get; init; }
     public Guid? ExcludeListingId { get; init; }
 
     /// <summary>Không lấy tin của người này (thông báo tìm kiếm đã lưu: bỏ tin của chính người lưu).</summary>

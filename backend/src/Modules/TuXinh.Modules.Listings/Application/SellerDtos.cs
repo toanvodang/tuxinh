@@ -5,6 +5,8 @@ namespace TuXinh.Modules.Listings.Application;
 /// <summary>Nội dung tin người bán nhập (đăng mới hoặc sửa). Mọi trường đều kiểm tra lại ở server.</summary>
 /// <param name="Attributes">Thuộc tính theo danh mục: {"size":"M","color":["black"],"waist_cm":68}.</param>
 /// <param name="ImageIds">Ảnh theo thứ tự hiển thị; ảnh đầu tiên là ảnh bìa.</param>
+/// <param name="Delivery">Hình thức giao: meetup / cod / prepaid (ít nhất 1).</param>
+/// <param name="ShippingFee">Ai trả phí ship: buyer / seller / negotiable — bắt buộc khi có cod hoặc prepaid.</param>
 public sealed record ListingInput(
     string? CategorySlug,
     string? Title,
@@ -14,7 +16,9 @@ public sealed record ListingInput(
     Dictionary<string, JsonElement>? Attributes,
     string? WardCode,
     string? YoutubeUrl,
-    IReadOnlyList<Guid>? ImageIds);
+    IReadOnlyList<Guid>? ImageIds,
+    IReadOnlyList<string>? Delivery = null,
+    string? ShippingFee = null);
 
 /// <param name="AcceptCommitment">Ô cam kết (mục 4.5): thông tin trung thực, hàng hợp pháp, có quyền dùng ảnh, tự chịu trách nhiệm.</param>
 /// <param name="CaptchaToken">Cloudflare Turnstile; bỏ qua nếu server chưa cấu hình.</param>

@@ -173,7 +173,7 @@ internal sealed partial class SavedSearchService(AppDbContext db, ListingQueryPa
     public const int MaxPerUser = 20;
 
     /// <summary>Tham số API được lưu. Bỏ phân trang / sắp xếp / limit — không phải "điều kiện tìm".</summary>
-    private static readonly HashSet<string> Keys = ["q", "category", "province", "ward", "priceMin", "priceMax", "photos", "verified", "lat", "lng", "radiusKm"];
+    private static readonly HashSet<string> Keys = ["q", "category", "province", "ward", "priceMin", "priceMax", "photos", "verified", "delivery", "freeship", "lat", "lng", "radiusKm"];
 
     public async Task<IReadOnlyList<SavedSearchDto>> ListAsync(Guid userId, CancellationToken ct) =>
         await db.Set<SavedSearch>().AsNoTracking()

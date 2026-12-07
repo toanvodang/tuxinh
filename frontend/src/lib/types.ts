@@ -116,6 +116,10 @@ export type ListingDetail = {
   description: string;
   price: number;
   isNegotiable: boolean;
+  /** meetup / cod / prepaid; rỗng = tin cũ chưa khai báo. */
+  delivery: string[];
+  /** buyer / seller / negotiable; null khi không ship. */
+  shippingFee: string | null;
   status: "Active" | "Sold" | "Expired" | string;
   breadcrumb: CategoryDto[];
   attributes: ListingAttributeValue[];
@@ -237,6 +241,8 @@ export type ListingInput = {
   wardCode: string | null;
   youtubeUrl: string | null;
   imageIds: string[];
+  delivery?: string[] | null;
+  shippingFee?: string | null;
 };
 
 export type EditableListing = {

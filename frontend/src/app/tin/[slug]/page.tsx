@@ -12,6 +12,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { ViewTracker } from "@/components/ViewTracker";
 import { api } from "@/lib/api";
 import { formatDate, formatMonthYear, formatPrice, timeAgo } from "@/lib/format";
+import { DELIVERY_OPTIONS, SHIPPING_FEE_OPTIONS } from "@/lib/listingQuery";
 import { categoryPath, listingPath, parseListingSeq, SITE_NAME, SITE_URL } from "@/lib/site";
 import type { ListingAttributeValue, ListingDetail } from "@/lib/types";
 
@@ -183,10 +184,13 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
             <div className="detail-tags">
               {size && <span className="tag">Size {size}</span>}
               {condition && <span className="tag">{condition}</span>}
+              {listing.shippingFee === "seller" && <span className="tag">Freeship</span>}
             </div>
 
             <div className="detail-meta muted">
               <p>{[listing.wardName, listing.provinceName].filter(Boolean).join(", ")}</p>
+              {/* Tin đăng trước khi có mục "Hình thức giao" thì không có dòng này. */}
+              {listing.delivery.length > 0 && <p>Giao hàng: {deliveryText(listing)}</p>}
               <p>
                 {listing.publishedAt && <>Đăng ngày {formatDate(listing.publishedAt)} · </>}Làm mới {timeAgo(listing.bumpedAt)}
               </p>
@@ -298,4 +302,11 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
       {!sold && !expired && <ContactActions seq={listing.seq} loginHref={loginHref} variant="bar" />}
     </div>
   );
+}
+
+function deliveryText(listing: ListingDetail): string {
+  const methods = DELIVERY_OPTIONS.filter((o) => listing.delivery.includes(o.value)).map((o) => o.label);
+  const fee = SHIPPING_FEE_OPTIONS.find((o) => o.value === listing.shippingFee);
+  const feeText = fee ? ` — phí ship: ${fee.value === "seller" ? "người bán trả" : fee.label.toLowerCase()}` : "";
+  return methods.join(" · ") + feeText;
 }

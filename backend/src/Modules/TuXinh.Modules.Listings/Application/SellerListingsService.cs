@@ -218,6 +218,7 @@ internal sealed partial class SellerListingsService(
         {
             YoutubeId = resolved.YoutubeId,
         };
+        listing.SetDelivery(resolved.Delivery, resolved.ShippingFee, now);
         listing.SyncImages(resolved.Images, now);
         listing.Submit(now, await settings.GetAsync(SettingKeys.ExpireDays, 30, ct), screened.ReviewFlags);
         db.Add(listing);
@@ -269,6 +270,7 @@ internal sealed partial class SellerListingsService(
         listing.SetCategory(resolved.Category.Category.Id, now);
         listing.SetPlace(resolved.Ward.ProvinceCode, resolved.Ward.Code, resolved.Location, now);
         listing.YoutubeId = resolved.YoutubeId;
+        listing.SetDelivery(resolved.Delivery, resolved.ShippingFee, now);
         listing.SyncImages(resolved.Images, now);
         resolved.Uploads.ForEach(u => u.AttachTo(listing.Id));
 
@@ -352,7 +354,8 @@ internal sealed partial class SellerListingsService(
         return TypedResults.Ok(new EditableListing(
             listing.Seq, listing.Slug, listing.Status.ToString(), listing.StatusReason,
             new ListingInput(category?.Category.Slug, listing.Title, listing.Description, listing.Price, listing.IsNegotiable, attributes,
-                listing.WardCode, listing.YoutubeId is null ? null : $"https://youtu.be/{listing.YoutubeId}", imageList.Select(i => i.Id).ToList()),
+                listing.WardCode, listing.YoutubeId is null ? null : $"https://youtu.be/{listing.YoutubeId}", imageList.Select(i => i.Id).ToList(),
+                DeliveryCodes.ToCodes(listing.Delivery), DeliveryCodes.ToCode(listing.ShippingFee)),
             listing.ProvinceCode,
             imageList.Select(i => ToDto(i.Id, i.StorageKey, i.Width, i.Height)).ToList(),
             draft is null ? null : ToDto(draft)));
@@ -449,6 +452,8 @@ internal sealed partial class SellerListingsService(
         decimal Price,
         string AttributesJson,
         string? YoutubeId,
+        DeliveryMethods Delivery,
+        ShippingFeePayer? ShippingFee,
         List<ListingImageInput> Images,
         List<ListingUpload> Uploads);
 
@@ -537,6 +542,8 @@ internal sealed partial class SellerListingsService(
             }
         }
 
+        var (delivery, shippingFee) = ParseDelivery(input, errors);
+
         var (imageInputs, uploads) = await ResolveImagesAsync(userId, input.ImageIds ?? [], existing, errors, ct);
 
         if (errors.Count > 0)
@@ -545,7 +552,41 @@ internal sealed partial class SellerListingsService(
         }
 
         return (new Resolved(category!, ward!, Geo.CreatePoint(new Coordinate(ward!.Longitude, ward.Latitude)), title, description, price,
-            attributesJson, youtubeId, imageInputs, uploads), errors);
+            attributesJson, youtubeId, delivery, shippingFee, imageInputs, uploads), errors);
+    }
+
+    private static (DeliveryMethods, ShippingFeePayer?) ParseDelivery(ListingInput input, Dictionary<string, string[]> errors)
+    {
+        var delivery = DeliveryMethods.None;
+        foreach (var code in input.Delivery ?? [])
+        {
+            if (!DeliveryCodes.Methods.TryGetValue(code, out var method))
+            {
+                errors["delivery"] = ["Hình thức giao hàng không hợp lệ."];
+                return (DeliveryMethods.None, null);
+            }
+
+            delivery |= method;
+        }
+
+        if (delivery == DeliveryMethods.None)
+        {
+            errors["delivery"] = ["Chọn ít nhất 1 hình thức giao hàng."];
+            return (delivery, null);
+        }
+
+        if (!DeliveryCodes.Ships(delivery))
+        {
+            return (delivery, null);
+        }
+
+        if (input.ShippingFee is null || !DeliveryCodes.FeePayers.TryGetValue(input.ShippingFee, out var payer))
+        {
+            errors["shippingFee"] = ["Chọn ai trả phí ship."];
+            return (delivery, null);
+        }
+
+        return (delivery, payer);
     }
 
     private async Task<(List<ListingImageInput>, List<ListingUpload>)> ResolveImagesAsync(
@@ -768,6 +809,8 @@ internal sealed partial class SellerListingsService(
         l.ProvinceCode,
         l.WardCode,
         l.YoutubeId,
+        Delivery = DeliveryCodes.ToCodes(l.Delivery),
+        ShippingFee = DeliveryCodes.ToCode(l.ShippingFee),
         Status = l.Status.ToString(),
         Images = l.Images.OrderBy(i => i.SortOrder).Select(i => i.StorageKey).ToList(),
     }, Json);

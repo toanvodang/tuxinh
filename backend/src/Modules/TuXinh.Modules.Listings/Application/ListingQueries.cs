@@ -129,6 +129,8 @@ internal sealed class ListingQueries(
             listing.Description,
             listing.Price,
             listing.IsNegotiable,
+            DeliveryCodes.ToCodes(listing.Delivery),
+            DeliveryCodes.ToCode(listing.ShippingFee),
             listing.Status.ToString(),
             category?.Breadcrumb ?? [],
             ReadAttributes(listing.Attributes, category?.Attributes ?? []),

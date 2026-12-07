@@ -686,6 +686,10 @@ namespace TuXinh.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<short>("Delivery")
+                        .HasColumnType("smallint")
+                        .HasColumnName("delivery");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(5000)
@@ -759,6 +763,11 @@ namespace TuXinh.Persistence.Migrations
                         .HasColumnName("seq");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Seq"));
+
+                    b.Property<string>("ShippingFee")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("shipping_fee");
 
                     b.Property<string>("Slug")
                         .IsRequired()

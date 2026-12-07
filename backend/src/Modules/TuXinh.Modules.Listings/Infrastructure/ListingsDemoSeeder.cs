@@ -12,6 +12,14 @@ internal sealed class ListingsDemoSeeder(TimeProvider clock) : IDataSeeder
 {
     public int Order => 30;
 
+    private static readonly (DeliveryMethods, ShippingFeePayer?)[] DemoDeliveries =
+    [
+        (DeliveryMethods.Meetup | DeliveryMethods.Cod, ShippingFeePayer.Buyer),
+        (DeliveryMethods.Meetup, null),
+        (DeliveryMethods.Cod | DeliveryMethods.Prepaid, ShippingFeePayer.Seller),
+        (DeliveryMethods.Meetup | DeliveryMethods.Prepaid, ShippingFeePayer.Negotiable),
+    ];
+
     private sealed record Demo(
         string Title, string Category, decimal Price, bool Negotiable, string Ward, string Seller, int MinutesAgo,
         string Description, Dictionary<string, object> Attributes);
@@ -112,6 +120,9 @@ internal sealed class ListingsDemoSeeder(TimeProvider clock) : IDataSeeder
                 JsonSerializer.Serialize(d.Attributes),
                 ward.ProvinceCode, ward.Code, ward.Center,
                 now.AddMinutes(-d.MinutesAgo - 60));
+            // Xoay vòng các kiểu giao hàng để bộ lọc "Hình thức giao" có dữ liệu.
+            var (delivery, fee) = DemoDeliveries[created.Count % DemoDeliveries.Length];
+            listing.SetDelivery(delivery, fee, now.AddMinutes(-d.MinutesAgo - 60));
             listing.Publish(now.AddMinutes(-d.MinutesAgo), 30);
             listing.SetBumpedAtForSeed(now.AddMinutes(-d.MinutesAgo));
             listing.ClearDomainEvents();

@@ -40,6 +40,8 @@ internal sealed class ListingsModelContributor : IModelContributor
             b.Property(x => x.StatusReason).HasMaxLength(500);
             b.Property(x => x.HoldReason).HasMaxLength(20);
             b.Property(x => x.ReviewFlags).HasDefaultValueSql("'{}'::text[]");
+            // Cột smallint (enum bit): lọc "giao một trong các hình thức" = (delivery & mask) <> 0. Tin cũ = 0.
+            b.Property(x => x.ShippingFee).HasConversion<string>().HasMaxLength(20);
             // Hàng chờ duyệt (cũ trước) và danh sách tạm ẩn: index một phần, nhỏ.
             b.HasIndex(x => new { x.UpdatedAt, x.Seq }).HasFilter("status = 'Pending'").HasDatabaseName("ix_listings_pending");
             b.HasIndex(x => x.SellerId).HasFilter("status = 'Suspended'").HasDatabaseName("ix_listings_suspended");

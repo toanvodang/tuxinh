@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEv
 import { track } from "@/lib/analytics";
 import { ApiError, apiFetch, apiUpload, loadMe, useMe } from "@/lib/client";
 import { formatPrice } from "@/lib/format";
+import { DELIVERY_OPTIONS, SHIPPING_FEE_OPTIONS } from "@/lib/listingQuery";
 import { listingPath } from "@/lib/site";
 import type { AttributeDto, CategoryDetail, CategoryTreeNode, DuplicateInfo, EditableListing, Province, SubmitResult, UploadedImage, Ward } from "@/lib/types";
 import { ProvinceCombobox } from "../ProvinceCombobox";
@@ -36,6 +37,8 @@ type Fields = {
   provinceCode: string;
   wardCode: string;
   youtubeUrl: string;
+  delivery: string[];
+  shippingFee: string;
 };
 
 type DraftData = { v: 1; step: Step; fields: Fields; photos: { id: string; preview: string }[] };
@@ -52,7 +55,11 @@ const EMPTY: Fields = {
   provinceCode: "",
   wardCode: "",
   youtubeUrl: "",
+  delivery: [],
+  shippingFee: "",
 };
+
+const ships = (delivery: string[]) => delivery.includes("cod") || delivery.includes("prepaid");
 
 const STEP_OF_FIELD = (key: string): Step =>
   key === "imageIds" ? 1 : ["categorySlug", "title", "description"].includes(key) || key.startsWith("attributes.") ? 2 : 3;
@@ -316,6 +323,8 @@ export function ListingEditor({ tree, provinces, editSeq }: { tree: CategoryTree
       const price = Number(fields.price || 0);
       if (price < 1000) e.price = "Nhập giá (tối thiểu 1.000 đ).";
       if (!fields.wardCode) e.wardCode = "Chọn phường/xã.";
+      if (fields.delivery.length === 0) e.delivery = "Chọn ít nhất 1 hình thức giao hàng.";
+      else if (ships(fields.delivery) && !fields.shippingFee) e.shippingFee = "Chọn ai trả phí ship.";
       if (!commit) e.acceptCommitment = "Bạn cần tích cam kết trước khi đăng tin.";
     }
     return e;
@@ -361,6 +370,8 @@ export function ListingEditor({ tree, provinces, editSeq }: { tree: CategoryTree
         wardCode: fields.wardCode,
         youtubeUrl: fields.youtubeUrl.trim() || null,
         imageIds: photos.filter((p) => p.status === "done" && p.id).map((p) => p.id!),
+        delivery: fields.delivery,
+        shippingFee: ships(fields.delivery) ? fields.shippingFee || null : null,
       },
       acceptCommitment: commit,
       captchaToken: captcha,
@@ -669,6 +680,55 @@ export function ListingEditor({ tree, provinces, editSeq }: { tree: CategoryTree
             </div>
 
             <div className="form-row">
+              <span className="label" id="delivery-label">
+                Hình thức giao
+              </span>
+              <div className="option-chips" role="group" aria-labelledby="delivery-label">
+                {DELIVERY_OPTIONS.map((o) => {
+                  const on = fields.delivery.includes(o.value);
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      className={`chip${on ? " is-active" : ""}`}
+                      aria-pressed={on}
+                      onClick={() =>
+                        update({ delivery: on ? fields.delivery.filter((v) => v !== o.value) : [...fields.delivery, o.value] })
+                      }
+                    >
+                      {o.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="hint">Chọn tất cả cách bạn nhận giao. Người mua lọc tin theo mục này.</p>
+              {field("delivery") && <p className="field-error">{field("delivery")}</p>}
+            </div>
+
+            {ships(fields.delivery) && (
+              <div className="form-row">
+                <span className="label" id="fee-label">
+                  Phí ship
+                </span>
+                <div className="option-chips" role="radiogroup" aria-labelledby="fee-label">
+                  {SHIPPING_FEE_OPTIONS.map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={fields.shippingFee === o.value}
+                      className={`chip${fields.shippingFee === o.value ? " is-active" : ""}`}
+                      onClick={() => update({ shippingFee: o.value })}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+                {field("shippingFee") && <p className="field-error">{field("shippingFee")}</p>}
+              </div>
+            )}
+
+            <div className="form-row">
               <label htmlFor="youtube">Video YouTube (không bắt buộc)</label>
               <input
                 id="youtube"
@@ -961,6 +1021,8 @@ function fromInput(listing: EditableListing, tree: CategoryTreeNode[]): Fields {
     provinceCode: listing.provinceCode,
     wardCode: d.wardCode ?? "",
     youtubeUrl: d.youtubeUrl ?? "",
+    delivery: d.delivery ?? [],
+    shippingFee: d.shippingFee ?? "",
   };
 }
 

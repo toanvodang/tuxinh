@@ -31,6 +31,52 @@ public static class HoldReasons
     public const string SellerLocked = "seller_locked";
 }
 
+/// <summary>Hình thức giao hàng người bán nhận (chọn nhiều). Lưu dạng bit để lọc "một trong các hình thức" bằng một phép AND.</summary>
+[Flags]
+public enum DeliveryMethods : short
+{
+    /// <summary>Tin đăng trước khi có trường này: chưa khai báo, không hiện và không khớp bộ lọc.</summary>
+    None = 0,
+    Meetup = 1,
+    Cod = 2,
+    Prepaid = 4,
+}
+
+/// <summary>Ai trả phí ship. Chỉ có khi tin nhận giao qua đơn vị vận chuyển (COD / chuyển khoản trước).</summary>
+public enum ShippingFeePayer
+{
+    Buyer = 1,
+    Seller = 2,
+    Negotiable = 3,
+}
+
+/// <summary>Mã dùng ở API / URL: meetup, cod, prepaid; buyer, seller, negotiable.</summary>
+public static class DeliveryCodes
+{
+    public static readonly IReadOnlyDictionary<string, DeliveryMethods> Methods = new Dictionary<string, DeliveryMethods>
+    {
+        ["meetup"] = DeliveryMethods.Meetup,
+        ["cod"] = DeliveryMethods.Cod,
+        ["prepaid"] = DeliveryMethods.Prepaid,
+    };
+
+    public static readonly IReadOnlyDictionary<string, ShippingFeePayer> FeePayers = new Dictionary<string, ShippingFeePayer>
+    {
+        ["buyer"] = ShippingFeePayer.Buyer,
+        ["seller"] = ShippingFeePayer.Seller,
+        ["negotiable"] = ShippingFeePayer.Negotiable,
+    };
+
+    public static IReadOnlyList<string> ToCodes(DeliveryMethods methods) =>
+        Methods.Where(m => methods.HasFlag(m.Value)).Select(m => m.Key).ToList();
+
+    public static string? ToCode(ShippingFeePayer? payer) =>
+        payer is { } p ? FeePayers.First(f => f.Value == p).Key : null;
+
+    /// <summary>Có giao qua đơn vị vận chuyển (mới cần biết ai trả phí ship).</summary>
+    public static bool Ships(DeliveryMethods methods) => (methods & (DeliveryMethods.Cod | DeliveryMethods.Prepaid)) != 0;
+}
+
 /// <summary>Tin đăng. Trạng thái: Nháp → Chờ duyệt → Đang hiển thị → Đã bán / Đã ẩn / Hết hạn / Bị từ chối / Bị gỡ.</summary>
 public sealed class Listing : Entity
 {
@@ -68,6 +114,12 @@ public sealed class Listing : Entity
     public decimal Price { get; private set; }
 
     public bool IsNegotiable { get; private set; }
+
+    /// <summary>Hình thức giao hàng (gặp trực tiếp / ship COD / ship chuyển khoản trước). None: tin cũ chưa khai báo.</summary>
+    public DeliveryMethods Delivery { get; private set; }
+
+    /// <summary>Ai trả phí ship; null khi chỉ gặp trực tiếp hoặc tin cũ chưa khai báo.</summary>
+    public ShippingFeePayer? ShippingFee { get; private set; }
 
     /// <summary>Giá sỉ: DB hỗ trợ, giao diện giai đoạn 1 ẩn mặc định.</summary>
     public decimal? WholesalePrice { get; set; }
@@ -134,6 +186,13 @@ public sealed class Listing : Entity
         Attributes = attributesJson;
         UpdatedAt = now;
         RefreshSearchText();
+    }
+
+    public void SetDelivery(DeliveryMethods delivery, ShippingFeePayer? shippingFee, DateTimeOffset now)
+    {
+        Delivery = delivery;
+        ShippingFee = DeliveryCodes.Ships(delivery) ? shippingFee : null;
+        UpdatedAt = now;
     }
 
     public void AddImage(string storageKey, int width, int height, bool isCover)
