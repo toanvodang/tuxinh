@@ -5,6 +5,7 @@
 #
 # Làm gì:
 #   - Cập nhật hệ thống, tự cài bản vá bảo mật (unattended-upgrades)
+#   - Tạo swap 2GB nếu máy chưa có
 #   - Cài Docker Engine + Compose từ kho chính thức của Docker
 #   - Tạo user "deploy" (GitHub Actions dùng user này), chép SSH key của root sang
 #   - Firewall: chỉ mở 22 (SSH), 80, 443. Database KHÔNG mở ra ngoài.
@@ -29,6 +30,17 @@ apt-get update -y
 apt-get upgrade -y
 apt-get install -y ca-certificates curl gnupg ufw fail2ban unattended-upgrades
 dpkg-reconfigure -f noninteractive unattended-upgrades
+
+echo "==> Swap 2GB (VPS thường không có sẵn; thiếu RAM thì kernel giết container thay vì chậm lại)"
+if ! swapon --show | grep -q .; then
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-tuxinh-swap.conf
+sysctl -p /etc/sysctl.d/99-tuxinh-swap.conf
 
 echo "==> Cài Docker"
 install -m 0755 -d /etc/apt/keyrings
