@@ -62,6 +62,8 @@ services:
       Auth__Zalo__AppSecret: ${ZALO_APP_SECRET:-}
       Email__Host: ${SMTP_HOST:-}
       Email__Port: ${SMTP_PORT:-587}
+      # Cổng 587 = STARTTLS (System.Net.Mail chỉ mã hoá khi EnableSsl=true; tắt thì mật khẩu SMTP đi dạng chữ trơn).
+      Email__EnableSsl: ${SMTP_ENABLE_SSL:-true}
       Email__Username: ${SMTP_USERNAME:-}
       Email__Password: ${SMTP_PASSWORD:-}
       Email__FromAddress: ${SMTP_FROM:-}
