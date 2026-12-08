@@ -95,11 +95,12 @@ echo "==> Thư mục ứng dụng + backup"
 install -d -o deploy -g deploy /opt/tuxinh
 install -d -o deploy -g deploy -m 700 /var/backups/tuxinh
 if [[ -f /root/backup-db.sh ]]; then
-  install -m 755 /root/backup-db.sh /usr/local/bin/tuxinh-backup-db
+  install -o deploy -g deploy -m 644 /root/backup-db.sh /opt/tuxinh/backup-db.sh
 fi
+# Script nằm trong /opt/tuxinh: mỗi lần deploy, GitHub Actions chép bản mới nhất đè lên.
 cat > /etc/cron.d/tuxinh-backup <<'CRON'
 # Backup database Tủ Xinh lúc 02:30 mỗi ngày (giờ server).
-30 2 * * * deploy /usr/local/bin/tuxinh-backup-db >> /var/backups/tuxinh/backup.log 2>&1
+30 2 * * * deploy bash /opt/tuxinh/backup-db.sh >> /var/backups/tuxinh/backup.log 2>&1
 CRON
 
 echo

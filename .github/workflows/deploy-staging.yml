@@ -82,7 +82,8 @@ jobs:
           TAG: ${{ needs.build.outputs.tag }}
         run: |
           ssh_opts="-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes"
-          scp $ssh_opts deploy/staging/docker-compose.yml deploy/staging/Caddyfile "deploy@$HOST:/opt/tuxinh/"
+          # backup-db.sh chép kèm để cron (bash /opt/tuxinh/backup-db.sh) luôn chạy bản mới nhất.
+          scp $ssh_opts deploy/staging/docker-compose.yml deploy/staging/Caddyfile deploy/backup-db.sh "deploy@$HOST:/opt/tuxinh/"
           # Token chỉ sống trong lần chạy này: server đăng nhập registry để kéo image private, xong thì đăng xuất.
           ssh $ssh_opts "deploy@$HOST" "set -e
             cd /opt/tuxinh

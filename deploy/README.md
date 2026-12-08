@@ -70,7 +70,30 @@ cd /opt/tuxinh
 docker compose ps                    # trạng thái
 docker compose logs -f --tail=200 api   # log API
 IMAGE_TAG=<mã-commit-cũ> docker compose up -d   # quay về bản trước (image cũ vẫn còn trên registry)
-/usr/local/bin/tuxinh-backup-db      # backup tay
+bash /opt/tuxinh/backup-db.sh       # backup tay (cron tự chạy 02:30 mỗi ngày; log: /var/backups/tuxinh/backup.log)
+```
+
+## Backup database lên R2
+
+`deploy/backup-db.sh` dump database ra `/var/backups/tuxinh` (giữ 7 ngày). Khi `.env` có `BACKUP_R2_*`, mỗi bản còn được mã hoá
+(gpg AES256 bằng `BACKUP_PASSPHRASE`) và đẩy lên bucket R2 riêng, thư mục `db/`. Mỗi lần deploy, GitHub Actions chép bản script
+mới nhất vào `/opt/tuxinh/backup-db.sh`.
+
+Cài một lần trên Cloudflare: tạo bucket `tuxinh-backups` (KHÔNG bật Public URL), thêm **Object lifecycle rule** xoá object sau 30 ngày,
+tạo token R2 riêng *Object Read & Write* chỉ cho bucket này. `BACKUP_PASSPHRASE` phải lưu thêm một bản ngoài server — mất là không
+giải mã được backup.
+
+Khôi phục từ R2 (trên server, thay `<file>` bằng tên bản cần lấy, xem danh sách trong bucket trên Cloudflare):
+
+```bash
+cd /opt/tuxinh
+# 1. Tải bản mã hoá về (tải tay trên trang bucket Cloudflare rồi scp lên server cũng được)
+docker run --rm -v "$PWD:/out" -e AWS_ACCESS_KEY_ID=<key> -e AWS_SECRET_ACCESS_KEY=<secret> -e AWS_DEFAULT_REGION=auto \
+  amazon/aws-cli s3 cp s3://tuxinh-backups/db/<file>.dump.gpg /out/ --endpoint-url <R2_ENDPOINT>
+# 2. Giải mã (hỏi BACKUP_PASSPHRASE) rồi nạp lại
+gpg -d <file>.dump.gpg > restore.dump
+docker compose exec -T db pg_restore -U tuxinh -d tuxinh --clean --if-exists < restore.dump
+rm restore.dump <file>.dump.gpg
 ```
 
 ## Bảo mật đã có
