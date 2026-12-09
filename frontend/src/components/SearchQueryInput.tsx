@@ -42,13 +42,17 @@ export function rememberSearch(term: string) {
  */
 export function SearchQueryInput(props: SearchInputProps) {
   const pathname = usePathname();
-  const q = useSearchParams().get("q") ?? "";
-  const value = pathname === "/tim-kiem" ? q : "";
+  const params = useSearchParams();
+  const onSearch = pathname === "/tim-kiem";
+  const value = onSearch ? (params.get("q") ?? "") : "";
+  // Gõ từ khoá mới ở trang tìm kiếm thì giữ kiểu sắp xếp đang chọn. Bỏ "nearest" (cần toạ độ, từ khoá mới không mang theo).
+  const sort = params.get("sort");
+  const keepSort = onSearch && sort && sort !== "newest" && sort !== "nearest" && /^[a-z_]{1,20}$/.test(sort) ? sort : null;
   // key: đổi từ khoá (điều hướng phía client) thì dựng lại ô với giá trị mới.
-  return <Combobox key={value} initial={value} {...props} />;
+  return <Combobox key={value} initial={value} keepSort={keepSort} {...props} />;
 }
 
-function Combobox({ initial, ...props }: SearchInputProps & { initial: string }) {
+function Combobox({ initial, keepSort, ...props }: SearchInputProps & { initial: string; keepSort: string | null }) {
   const router = useRouter();
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -105,7 +109,7 @@ function Combobox({ initial, ...props }: SearchInputProps & { initial: string })
     }
     setText(item.text);
     rememberSearch(item.text);
-    router.push(`/tim-kiem?q=${encodeURIComponent(item.text)}`);
+    router.push(`/tim-kiem?q=${encodeURIComponent(item.text)}${keepSort ? `&sort=${keepSort}` : ""}`);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -126,6 +130,7 @@ function Combobox({ initial, ...props }: SearchInputProps & { initial: string })
 
   return (
     <>
+      {keepSort && <input type="hidden" name="sort" value={keepSort} />}
       <input
         {...props}
         ref={input}

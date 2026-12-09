@@ -1,19 +1,13 @@
 import Link from "next/link";
-import { HangerIcon } from "@/components/Icons";
+import { NotFoundView } from "@/components/NotFoundView";
 
+/** 404 chung. Trang tin có bản riêng (tin/[slug]/not-found.tsx) vì tin hay bị gỡ / hết hạn. */
 export default function NotFound() {
   return (
-    <div className="container prose" style={{ textAlign: "center" }}>
-      <div style={{ color: "var(--brand)", display: "flex", justifyContent: "center" }}>
-        <HangerIcon size={72} strokeWidth={1.4} />
-      </div>
-      <h1>Không tìm thấy trang</h1>
-      <p className="muted">Tin có thể đã bị gỡ hoặc đường dẫn không đúng.</p>
-      <div className="center">
-        <Link href="/" className="btn btn-primary">
-          Về trang chủ
-        </Link>
-      </div>
-    </div>
+    <NotFoundView title="Không tìm thấy trang" text="Trang không tồn tại hoặc đường dẫn không đúng.">
+      <Link href="/" className="btn btn-primary">
+        Về trang chủ
+      </Link>
+    </NotFoundView>
   );
 }

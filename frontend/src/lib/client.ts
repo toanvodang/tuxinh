@@ -1,5 +1,15 @@
 import { useSyncExternalStore } from "react";
-import type { Me } from "./types";
+import type { LoginProvider, Me } from "./types";
+
+/** Facebook/Zalo đã bật trên server: chỉ đổi khi deploy → hỏi 1 lần mỗi lần tải trang (lỗi thì lần sau hỏi lại). */
+let providersPromise: Promise<LoginProvider[]> | null = null;
+export function loadLoginProviders(): Promise<LoginProvider[]> {
+  providersPromise ??= apiFetch<LoginProvider[]>("/auth/providers").catch(() => {
+    providersPromise = null;
+    return [];
+  });
+  return providersPromise;
+}
 
 /**
  * Gọi API từ trình duyệt khi đã/đang đăng nhập.

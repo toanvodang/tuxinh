@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError, apiFetch, apiUpload, externalLoginUrl, loadMe, logout, setMe, useMe } from "@/lib/client";
+import { ApiError, apiFetch, apiUpload, externalLoginUrl, loadLoginProviders, loadMe, logout, setMe, useMe } from "@/lib/client";
 import type { AuditEntry, AuditPage, LoginProvider, Me, Province, RelatedUser, SessionInfo } from "@/lib/types";
 import { setBlocked } from "@/lib/engagement";
 import { PersonAvatar } from "../engagement/SavedPage";
 import { ProvinceCombobox } from "../ProvinceCombobox";
+import { PasswordInput } from "../PasswordInput";
 import { Field } from "./AuthForms";
 
 const TABS = [
@@ -442,11 +443,11 @@ function PasswordForm({ me }: { me: Me }) {
         <Message value={message} />
         {me.hasPassword && (
           <Field id="currentPassword" label="Mật khẩu hiện tại" error={errors.currentPassword}>
-            <input id="currentPassword" name="currentPassword" className="field" type="password" autoComplete="current-password" required />
+            <PasswordInput id="currentPassword" name="currentPassword" className="field" autoComplete="current-password" required />
           </Field>
         )}
         <Field id="newPassword" label="Mật khẩu mới" error={errors.newPassword} hint="Tối thiểu 8 ký tự, có cả chữ và số.">
-          <input id="newPassword" name="newPassword" className="field" type="password" autoComplete="new-password" minLength={8} required />
+          <PasswordInput id="newPassword" name="newPassword" className="field" autoComplete="new-password" minLength={8} required />
         </Field>
         <div>
           <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -491,7 +492,7 @@ function EmailForm({ me }: { me: Me }) {
         </Field>
         {me.hasPassword && (
           <Field id="emailPassword" label="Mật khẩu hiện tại" error={errors.currentPassword}>
-            <input id="emailPassword" name="emailPassword" className="field" type="password" autoComplete="current-password" required />
+            <PasswordInput id="emailPassword" name="emailPassword" className="field" autoComplete="current-password" required />
           </Field>
         )}
         <div>
@@ -508,7 +509,7 @@ function LinkedLogins({ me }: { me: Me }) {
   const { busy, run, message } = useAction();
   const [providers, setProviders] = useState<LoginProvider[]>([]);
   useEffect(() => {
-    apiFetch<LoginProvider[]>("/auth/providers").then(setProviders).catch(() => setProviders([]));
+    void loadLoginProviders().then(setProviders);
   }, []);
 
   const names = [...new Set([...providers.map((p) => p.name), ...me.logins.map((l) => l.provider)])];

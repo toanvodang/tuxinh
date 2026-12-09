@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { track } from "@/lib/analytics";
-import { ApiError, apiFetch, externalLoginUrl, safeNext, setMe } from "@/lib/client";
+import { ApiError, apiFetch, externalLoginUrl, loadLoginProviders, safeNext, setMe } from "@/lib/client";
+import { PasswordInput } from "../PasswordInput";
 import type { AuthResponse, LoginProvider } from "@/lib/types";
 
 /** Mã lỗi API gửi về qua ?error= sau khi đăng nhập Facebook/Zalo. */
@@ -100,7 +101,7 @@ function FormMessage({ text, ok }: { text: string | null; ok?: boolean }) {
 export function SocialButtons({ next, verb }: { next: string; verb: string }) {
   const [providers, setProviders] = useState<LoginProvider[]>([]);
   useEffect(() => {
-    apiFetch<LoginProvider[]>("/auth/providers").then(setProviders).catch(() => setProviders([]));
+    void loadLoginProviders().then(setProviders);
   }, []);
   if (providers.length === 0) return null;
   return (
@@ -145,7 +146,7 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
           <input {...inputProps("email", errors.email)} type="email" autoComplete="email" inputMode="email" required />
         </Field>
         <Field id="password" label="Mật khẩu" error={errors.password}>
-          <input {...inputProps("password", errors.password)} type="password" autoComplete="current-password" required />
+          <PasswordInput {...inputProps("password", errors.password)} autoComplete="current-password" required />
         </Field>
         <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
           {busy ? "Đang đăng nhập…" : "Đăng nhập"}
@@ -236,7 +237,7 @@ export function RegisterForm({ next }: { next: string }) {
           <input {...inputProps("email", errors.email)} type="email" autoComplete="email" inputMode="email" required />
         </Field>
         <Field id="password" label="Mật khẩu" error={errors.password} hint="Tối thiểu 8 ký tự, có cả chữ và số.">
-          <input {...inputProps("password", errors.password)} type="password" autoComplete="new-password" minLength={8} required />
+          <PasswordInput {...inputProps("password", errors.password)} autoComplete="new-password" minLength={8} required />
         </Field>
         <ConsentChecks errors={errors} />
         <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
@@ -417,10 +418,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
     <form className="form-stack" onSubmit={submit} noValidate>
       <FormMessage text={message} />
       <Field id="password" label="Mật khẩu mới" error={errors.password} hint="Tối thiểu 8 ký tự, có cả chữ và số.">
-        <input {...inputProps("password", errors.password)} type="password" autoComplete="new-password" minLength={8} required />
+        <PasswordInput {...inputProps("password", errors.password)} autoComplete="new-password" minLength={8} required />
       </Field>
       <Field id="confirm" label="Nhập lại mật khẩu mới">
-        <input {...inputProps("confirm")} type="password" autoComplete="new-password" minLength={8} required />
+        <PasswordInput {...inputProps("confirm")} autoComplete="new-password" minLength={8} required />
       </Field>
       <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
         {busy ? "Đang lưu…" : "Đặt mật khẩu mới"}

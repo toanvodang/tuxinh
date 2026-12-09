@@ -166,7 +166,7 @@ export function FilterForm({
             {DELIVERY_OPTIONS.map((o) => (
               <label key={o.value} className="option">
                 <input type="checkbox" name="delivery" value={o.value} defaultChecked={selected(params, "delivery").includes(o.value)} />
-                <span>{o.label}</span>
+                <span>{o.short}</span>
               </label>
             ))}
           </div>

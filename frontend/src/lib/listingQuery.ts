@@ -3,10 +3,11 @@ export type SearchParams = Record<string, string | string[] | undefined>;
 const PASS_THROUGH = ["q", "province", "ward", "priceMin", "priceMax", "sort", "photos", "verified", "freeship", "lat", "lng", "radiusKm"] as const;
 
 /** Hình thức giao hàng (khớp DeliveryCodes bên API). */
+// short: nhãn gọn cho nút trong bộ lọc (cột lọc desktop chỉ ~240px; nhãn dài sát viền / xuống dòng).
 export const DELIVERY_OPTIONS = [
-  { value: "meetup", label: "Gặp trực tiếp" },
-  { value: "cod", label: "Ship COD" },
-  { value: "prepaid", label: "Ship, chuyển khoản trước" },
+  { value: "meetup", label: "Gặp trực tiếp", short: "Gặp trực tiếp" },
+  { value: "cod", label: "Ship COD", short: "Ship COD" },
+  { value: "prepaid", label: "Ship, chuyển khoản trước", short: "Chuyển khoản trước" },
 ] as const;
 
 export const SHIPPING_FEE_OPTIONS = [
@@ -132,9 +133,8 @@ export function hasFilters(params: SearchParams): boolean {
  * và sắp xếp mặc định, nếu không trang tìm "dam den" cũng báo đang lọc.
  */
 export function hasActiveFilters(params: SearchParams): boolean {
-  return Object.entries(params).some(
-    ([k, v]) => k !== "q" && !k.startsWith("utm_") && !(k === "sort" && first(params, "sort") === "newest") && values(v).length > 0,
-  );
+  // Sắp xếp không phải bộ lọc (không bớt tin nào) → đổi sắp xếp không hiện "Đang áp dụng bộ lọc".
+  return Object.entries(params).some(([k, v]) => k !== "q" && k !== "sort" && !k.startsWith("utm_") && values(v).length > 0);
 }
 
 export function selected(params: SearchParams, key: string): string[] {

@@ -90,23 +90,22 @@ export default async function HomePage() {
         ))}
       </nav>
 
-      <section className="section" aria-labelledby="hot-title">
-        <div className="section-head">
-          <h2 id="hot-title">HOT hôm nay</h2>
-          <Link href="/tim-kiem" className="link-brand">
-            Xem thêm →
-          </Link>
-        </div>
-        {hot.length > 0 ? (
+      {/* Không có tin nổi bật thì bỏ hẳn mục này: khung trống ngay đầu trang làm trang chủ trông "chết". */}
+      {hot.length > 0 && (
+        <section className="section" aria-labelledby="hot-title">
+          <div className="section-head">
+            <h2 id="hot-title">HOT hôm nay</h2>
+            <Link href="/tim-kiem" className="link-brand">
+              Xem thêm →
+            </Link>
+          </div>
           <div className="grid grid-wide grid-trim">
             {hot.map((card, i) => (
               <ListingCard key={card.seq} card={card} eager={i < 2} />
             ))}
           </div>
-        ) : (
-          <p className="empty">Chưa có tin nổi bật hôm nay.</p>
-        )}
-      </section>
+        </section>
+      )}
 
       <section className="section" aria-labelledby="recent-title">
         <div className="section-head">
@@ -117,8 +116,9 @@ export default async function HomePage() {
         </div>
         {recent.length > 0 ? (
           <div className="grid grid-wide grid-trim">
-            {recent.map((card) => (
-              <ListingCard key={card.seq} card={card} />
+            {recent.map((card, i) => (
+              // Không có mục HOT thì 2 thẻ đầu ở đây là ảnh lớn nhất màn hình đầu → tải ngay.
+              <ListingCard key={card.seq} card={card} eager={hot.length === 0 && i < 2} />
             ))}
           </div>
         ) : (
