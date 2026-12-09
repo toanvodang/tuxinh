@@ -1559,6 +1559,19 @@ html.sheet-open {
     border-radius: 0;
   }
 
+  /* Ảnh 3:4 trên màn 360px cao 480px → gần hết màn hình, phải cuộn mới thấy tiêu đề + giá.
+     Giới hạn theo chiều cao màn hình; ảnh hiện trọn (contain) để không cắt mất đầu/chân bộ đồ,
+     phần thừa hai bên là nền --ph-3. svh cho iOS ≥ 15.4, vh là dự phòng cho Safari cũ. */
+  .gallery-slide {
+    aspect-ratio: auto;
+    height: min(125vw, 56vh);
+    height: min(125vw, 56svh);
+  }
+
+  .gallery-slide img {
+    object-fit: contain;
+  }
+
   .detail-info {
     padding: 0 16px;
   }
@@ -1962,6 +1975,17 @@ html.sheet-open {
 .auth-wrap h1 {
   font-size: 28px;
   margin: 0 0 6px;
+}
+
+/* Lý do phải đăng nhập (?ly-do=…), thay cho câu giới thiệu chung. */
+.auth-reason {
+  margin: 10px 0 16px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--brand);
+  border-radius: 8px;
+  background: var(--brand-softer);
+  color: var(--text);
+  font-weight: 500;
 }
 
 .auth-card {

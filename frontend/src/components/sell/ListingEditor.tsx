@@ -9,6 +9,7 @@ import { formatPrice } from "@/lib/format";
 import { DELIVERY_OPTIONS, SHIPPING_FEE_OPTIONS } from "@/lib/listingQuery";
 import { listingPath } from "@/lib/site";
 import type { AttributeDto, CategoryDetail, CategoryTreeNode, DuplicateInfo, EditableListing, Province, SubmitResult, UploadedImage, Ward } from "@/lib/types";
+import { loginUrl } from "@/lib/loginReason";
 import { ProvinceCombobox } from "../ProvinceCombobox";
 import { captchaEnabled, TurnstileWidget } from "./TurnstileWidget";
 
@@ -103,7 +104,7 @@ export function ListingEditor({ tree, provinces, editSeq }: { tree: CategoryTree
   }, []);
 
   useEffect(() => {
-    if (authStatus === "guest") router.replace(`/dang-nhap?next=${encodeURIComponent(editSeq ? `/dang-tin?sua=${editSeq}` : "/dang-tin")}`);
+    if (authStatus === "guest") router.replace(editSeq ? loginUrl(`/dang-tin?sua=${editSeq}`, "sua-tin") : loginUrl("/dang-tin", "dang-tin"));
   }, [authStatus, router, editSeq]);
 
   useEffect(() => {

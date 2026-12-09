@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ApiError, apiFetch, useMe } from "@/lib/client";
 import { setBlocked, useEngagement } from "@/lib/engagement";
 import type { SellerRelation } from "@/lib/types";
+import { loginUrl } from "@/lib/loginReason";
 
 /**
  * Theo dõi / chặn người bán (mục 6.5, 6.6). Trang shop và trang tin dùng chung cache nên quan hệ
@@ -34,7 +35,7 @@ export function SellerActions({ username, variant }: { username: string; variant
 
   const run = async (path: "follow" | "block", method: "PUT" | "DELETE") => {
     if (status !== "user") {
-      router.push(`/dang-nhap?next=${encodeURIComponent(pathname)}`);
+      router.push(loginUrl(pathname, path === "block" ? "chan" : "theo-doi"));
       return;
     }
     if (path === "block" && method === "PUT" && !confirm("Chặn người này? Bạn sẽ không thấy tin của họ và hai bên không xem được số điện thoại của nhau.")) {

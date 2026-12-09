@@ -7,6 +7,7 @@ import { ApiError, apiFetch } from "@/lib/client";
 import { setUnread, useEngagement } from "@/lib/engagement";
 import { timeAgo } from "@/lib/format";
 import type { AppNotification, NotificationsPage } from "@/lib/types";
+import { loginUrl } from "@/lib/loginReason";
 
 /** /thong-bao: thông báo trên web (mục 6.5). Bấm một thông báo = đã đọc; có nút đánh dấu tất cả. */
 export function NotificationsList() {
@@ -18,7 +19,7 @@ export function NotificationsList() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (status === "guest") router.replace("/dang-nhap?next=%2Fthong-bao");
+    if (status === "guest") router.replace(loginUrl("/thong-bao", "thong-bao"));
   }, [status, router]);
 
   const fetchPage = (before: number | null) =>

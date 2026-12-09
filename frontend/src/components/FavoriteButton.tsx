@@ -5,6 +5,7 @@ import { useState } from "react";
 import { track } from "@/lib/analytics";
 import { ApiError } from "@/lib/client";
 import { toggleFavorite, useEngagement } from "@/lib/engagement";
+import { loginUrl } from "@/lib/loginReason";
 import { HeartIcon } from "./Icons";
 
 /**
@@ -34,7 +35,7 @@ export function FavoriteButton({
 
   const click = async () => {
     if (status !== "user") {
-      router.push(`/dang-nhap?next=${encodeURIComponent(pathname)}`);
+      router.push(loginUrl(pathname, "yeu-thich"));
       return;
     }
     setError(null);

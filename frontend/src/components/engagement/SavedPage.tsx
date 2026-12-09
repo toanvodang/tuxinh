@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/client";
 import { useEngagement } from "@/lib/engagement";
 import type { CursorPage, ListingCard as Card, RelatedUser, SavedSearch } from "@/lib/types";
+import { loginUrl } from "@/lib/loginReason";
 import { ListingCard } from "../ListingCard";
 
 type Tab = "listings" | "sellers" | "searches";
@@ -24,7 +25,7 @@ export function SavedPage() {
   const [tab, setTab] = useState<Tab>(initialTab);
 
   useEffect(() => {
-    if (status === "guest") router.replace("/dang-nhap?next=%2Fyeu-thich");
+    if (status === "guest") router.replace(loginUrl("/yeu-thich", "yeu-thich"));
   }, [status, router]);
 
   if (status !== "user") return <p className="muted" style={{ margin: "48px 0" }}>Đang tải…</p>;

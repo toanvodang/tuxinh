@@ -15,6 +15,7 @@ import { formatDate, formatMonthYear, formatPrice, timeAgo } from "@/lib/format"
 import { DELIVERY_OPTIONS, SHIPPING_FEE_OPTIONS } from "@/lib/listingQuery";
 import { categoryPath, listingPath, parseListingSeq, SITE_NAME, SITE_URL } from "@/lib/site";
 import type { ListingAttributeValue, ListingDetail } from "@/lib/types";
+import { loginUrl } from "@/lib/loginReason";
 
 // ISR: render lần đầu khi có người vào, cache 60 giây rồi làm mới nền. Tin không tồn tại trả 404 thật.
 export const revalidate = 60;
@@ -89,7 +90,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
   if (`/tin/${slug}` !== path) permanentRedirect(path); // Đổi tiêu đề → slug mới, link cũ vẫn chạy.
 
   const url = `${SITE_URL}${path}`;
-  const loginHref = `/dang-nhap?next=${encodeURIComponent(path)}`;
+  const loginHref = loginUrl(path, "lien-he");
   const size = listing.attributes.find((a) => a.code === "size" || a.code === "shoe_size")?.values[0];
   const condition = listing.attributes.find((a) => a.code === "condition")?.values[0];
   const category = listing.breadcrumb.at(-1);

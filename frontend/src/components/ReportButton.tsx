@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apiFetch, loadMe, useMe } from "@/lib/client";
+import { loginUrl } from "@/lib/loginReason";
 import { FlagIcon } from "./Icons";
 
 const FALLBACK_REASONS = [
@@ -35,7 +36,7 @@ export function ReportButton({ target, label }: { target: { listingSeq: number }
 
   const open = () => {
     if (status !== "user") {
-      router.push(`/dang-nhap?next=${encodeURIComponent(pathname)}`);
+      router.push(loginUrl(pathname, "bao-cao"));
       return;
     }
     setResult(null);

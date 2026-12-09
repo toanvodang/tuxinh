@@ -7,6 +7,7 @@ import { track } from "@/lib/analytics";
 import { ApiError, apiFetch, useMe } from "@/lib/client";
 import { criteriaKey } from "@/lib/listingQuery";
 import type { SavedSearch } from "@/lib/types";
+import { loginUrl } from "@/lib/loginReason";
 import { BellIcon } from "./Icons";
 
 /**
@@ -47,7 +48,7 @@ export function SaveSearchButton({ apiQuery, name }: { apiQuery: string; name: s
 
   const save = async () => {
     if (status !== "user") {
-      router.push(`/dang-nhap?next=${encodeURIComponent(webUrl())}`);
+      router.push(loginUrl(webUrl(), "luu-tim-kiem"));
       return;
     }
     setBusy(true);

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { adminFetch, errorText, MFA_EVENT, ROLE_LABELS, type AdminRole, type TwoFactorSetup, type TwoFactorStatus } from "@/lib/admin";
 import { ApiError, apiFetch, loadMe, useMe } from "@/lib/client";
+import { loginUrl } from "@/lib/loginReason";
 
 const AdminContext = createContext<{ role: AdminRole }>({ role: "editor" });
 
@@ -42,7 +43,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     loadMe(true);
   }, []);
   useEffect(() => {
-    if (status === "guest") router.replace(`/dang-nhap?next=${encodeURIComponent(pathname)}`);
+    if (status === "guest") router.replace(loginUrl(pathname, "quan-tri"));
   }, [status, router, pathname]);
 
   const refresh = useCallback(() => {

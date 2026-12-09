@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { track } from "@/lib/analytics";
 import { ApiError, apiFetch, externalLoginUrl, loadLoginProviders, safeNext, setMe } from "@/lib/client";
+import { authUrl } from "@/lib/loginReason";
 import { PasswordInput } from "../PasswordInput";
 import type { AuthResponse, LoginProvider } from "@/lib/types";
 
@@ -120,7 +121,7 @@ export function SocialButtons({ next, verb }: { next: string; verb: string }) {
 
 // ---------------------------------------------------------------- Đăng nhập
 
-export function LoginForm({ next, error }: { next: string; error: string | null }) {
+export function LoginForm({ next, error, reason }: { next: string; error: string | null; reason?: string | null }) {
   const router = useRouter();
   const { busy, message, errors, run } = useSubmit();
   const target = safeNext(next);
@@ -155,7 +156,7 @@ export function LoginForm({ next, error }: { next: string; error: string | null 
       <SocialButtons next={target} verb="Đăng nhập" />
       <div className="auth-links">
         <Link href="/quen-mat-khau">Quên mật khẩu?</Link>
-        <Link href={`/dang-ky${target !== "/" ? `?next=${encodeURIComponent(target)}` : ""}`}>Tạo tài khoản mới</Link>
+        <Link href={authUrl("/dang-ky", target, reason)}>Tạo tài khoản mới</Link>
       </div>
     </>
   );
@@ -201,7 +202,7 @@ function ConsentChecks({ errors }: { errors: Errors }) {
   );
 }
 
-export function RegisterForm({ next }: { next: string }) {
+export function RegisterForm({ next, reason }: { next: string; reason?: string | null }) {
   const router = useRouter();
   const { busy, message, errors, run } = useSubmit();
   const target = safeNext(next);
@@ -247,7 +248,7 @@ export function RegisterForm({ next }: { next: string }) {
       <SocialButtons next={target} verb="Đăng ký" />
       <div className="auth-links">
         <span className="muted">Đã có tài khoản?</span>
-        <Link href={`/dang-nhap${target !== "/" ? `?next=${encodeURIComponent(target)}` : ""}`}>Đăng nhập</Link>
+        <Link href={authUrl("/dang-nhap", target, reason)}>Đăng nhập</Link>
       </div>
     </>
   );

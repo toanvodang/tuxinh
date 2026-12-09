@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, apiFetch, apiUpload, externalLoginUrl, loadLoginProviders, loadMe, logout, setMe, useMe } from "@/lib/client";
 import type { AuditEntry, AuditPage, LoginProvider, Me, Province, RelatedUser, SessionInfo } from "@/lib/types";
 import { setBlocked } from "@/lib/engagement";
+import { loginUrl } from "@/lib/loginReason";
 import { PersonAvatar } from "../engagement/SavedPage";
 import { ProvinceCombobox } from "../ProvinceCombobox";
 import { PasswordInput } from "../PasswordInput";
@@ -51,7 +52,7 @@ export function AccountPage({ provinces, notice }: { provinces: Province[]; noti
   }, []);
 
   useEffect(() => {
-    if (status === "guest") router.replace("/dang-nhap?next=%2Ftai-khoan");
+    if (status === "guest") router.replace(loginUrl("/tai-khoan", "tai-khoan"));
   }, [status, router]);
 
   if (!me) return <p className="muted" style={{ margin: "48px 0" }}>Đang tải tài khoản…</p>;

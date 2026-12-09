@@ -8,6 +8,7 @@ import { ApiError, apiFetch, loadMe, useMe } from "@/lib/client";
 import { formatPrice } from "@/lib/format";
 import { listingPath } from "@/lib/site";
 import type { MyListingItem, MyListingsPage } from "@/lib/types";
+import { loginUrl } from "@/lib/loginReason";
 
 const TABS = [
   { id: "", label: "Tất cả" },
@@ -49,7 +50,7 @@ export function MyListings({ submittedSeq }: { submittedSeq: number | null }) {
     loadMe(true);
   }, []);
   useEffect(() => {
-    if (auth === "guest") router.replace("/dang-nhap?next=%2Ftin-cua-toi");
+    if (auth === "guest") router.replace(loginUrl("/tin-cua-toi", "tin-cua-toi"));
   }, [auth, router]);
 
   const load = useCallback(
