@@ -76,8 +76,17 @@ export function SaveSearchButton({ apiQuery, name }: { apiQuery: string; name: s
 
   return (
     <span className="save-search">
-      <button type="button" className="btn btn-outline" onClick={save} disabled={busy}>
-        <BellIcon size={18} /> {busy ? "Đang lưu…" : "Lưu tìm kiếm"}
+      {/* Mobile: chung hàng với Gần tôi / Bộ lọc → chỉ còn nút chuông 44px cho vừa màn 320px (aria-label giữ tên đầy đủ). */}
+      <button
+        type="button"
+        className="btn btn-outline save-search-btn"
+        onClick={save}
+        disabled={busy}
+        aria-label="Lưu tìm kiếm"
+        title="Lưu tìm kiếm – báo khi có tin mới"
+      >
+        <BellIcon size={18} />
+        <span className="hide-mobile">{busy ? "Đang lưu…" : "Lưu tìm kiếm"}</span>
       </button>
       {error && (
         <small className="form-message" role="alert">

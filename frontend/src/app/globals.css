@@ -839,11 +839,17 @@ main {
   object-fit: cover;
 }
 
+/* Nhãn tình trạng ở góc DƯỚI ảnh: góc trên phải là nút tim 44px, thẻ hẹp (màn 320–360px) thì nhãn dài đè lên tim. */
 .card-media .badge {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  bottom: 10px;
+  left: 10px;
   z-index: 1;
+  display: block;
+  max-width: calc(100% - 20px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .card-fav {
@@ -991,6 +997,71 @@ main {
 .list-sub {
   color: var(--text-muted);
   margin: 2px 0 0;
+}
+
+.list-layout {
+  margin-top: 24px;
+}
+
+.list-layout.after-nav {
+  margin-top: 8px;
+}
+
+.list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.list-actions .save-search {
+  margin-top: 0;
+  font-size: inherit;
+}
+
+/* Mobile: phần trên lưới tin càng gọn càng tốt — iPhone SE (568px) trước đây không thấy tin nào ở màn hình đầu. */
+@media (max-width: 767px) {
+  .breadcrumb {
+    margin: 12px 0 8px;
+    font-size: 14px;
+  }
+
+  .list-layout {
+    margin-top: 12px;
+  }
+
+  .list-layout.after-nav {
+    margin-top: 4px;
+  }
+
+  .list-head {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .list-actions {
+    gap: 8px;
+  }
+
+  .list-actions .btn {
+    padding: 0 14px;
+  }
+
+  .list-actions .save-search-btn {
+    width: 44px;
+    padding: 0;
+  }
+
+  /* Thông báo "tin gần giống" ngay trên lưới: bỏ khoảng 48px dành cho cuối trang. */
+  .list-layout .notice {
+    margin: 0 0 16px;
+    padding: 14px 16px;
+  }
+
+  /* Slogan dưới logo chỉ giữ ở trang chủ. */
+  body:not(:has(.hero)) .logo-tagline {
+    display: none;
+  }
 }
 
 .filters {

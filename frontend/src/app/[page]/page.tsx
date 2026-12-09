@@ -15,8 +15,10 @@ const PLACEHOLDERS: Record<string, { title: string; note: string }> = {
 // Trang tĩnh do biên tập quản lý (mục 7.2): Điều khoản, Quy chế, Chính sách bảo mật, Hỗ trợ, trang thêm mới. ISR 5 phút.
 export const revalidate = 300;
 
-export function generateStaticParams() {
-  return ["dieu-khoan", "quy-che", "chinh-sach-bao-mat", "ho-tro", ...Object.keys(PLACEHOLDERS)].map((page) => ({ page }));
+// Không dựng sẵn lúc build (CI không có API → trang bị dựng thành "không tìm thấy", lần dựng lại đầu tiên vẫn mang
+// tiêu đề mặc định). Mỗi trang được tạo theo yêu cầu bằng dữ liệu thật rồi cache, giống /tin và /shop.
+export async function generateStaticParams() {
+  return [];
 }
 
 export async function generateMetadata({ params }: PageProps<"/[page]">): Promise<Metadata> {

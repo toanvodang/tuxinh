@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { MapPinIcon } from "./Icons";
 
 /**
  * "Gần tôi" (mục 3.4): chỉ xin vị trí khi người dùng bấm. Toạ độ làm tròn 3 chữ số (~100 m) trước khi đưa lên URL,
@@ -35,9 +36,9 @@ export function NearMeButton() {
   };
 
   return (
-    <div>
+    <div className="near-me">
       <button type="button" className="btn btn-outline" onClick={locate}>
-        📍 Gần tôi
+        <MapPinIcon size={18} /> Gần tôi
       </button>
       {message && (
         <p className="muted" role="status" style={{ margin: "6px 0 0", fontSize: 14 }}>

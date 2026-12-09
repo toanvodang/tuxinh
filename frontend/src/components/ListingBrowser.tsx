@@ -75,7 +75,7 @@ export async function ListingBrowser({
       {/* Kết quả gần đúng vẫn tính là "không ra": nhu cầu thật chưa có hàng khớp (dashboard mục 7.5). */}
       {q && page != null && <SearchTracker q={q} hasResults={items.length > 0 && !fuzzy} filtered={filtered || !!category} />}
 
-      <div className="list-layout" style={{ marginTop: category ? 8 : 24 }}>
+      <div className={`list-layout${category ? " after-nav" : ""}`}>
         <aside className="filter-aside only-desktop">
           {/* Không gắn key: form tự quyết khi nào dựng lại (xem FilterFormShell) để ô đang gõ không mất focus. */}
           <FilterForm {...filterProps} idPrefix="aside" autoSubmit />
@@ -86,11 +86,9 @@ export async function ListingBrowser({
             <div>
               <h1 id="list-title">{title}</h1>
               {filtered && <p className="list-sub">Đang áp dụng bộ lọc</p>}
-              <Suspense>
-                <SaveSearchButton apiQuery={criteriaQuery(query).toString()} name={saveName} />
-              </Suspense>
             </div>
-            <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+            {/* Một hàng nút: trên mobile mọi thứ phía trên lưới tin phải gọn để thấy tin ngay màn hình đầu. */}
+            <div className="list-actions">
               <Suspense>
                 <NearMeButton />
               </Suspense>
@@ -98,6 +96,9 @@ export async function ListingBrowser({
               <FilterSheet key={filterKey}>
                 <FilterForm {...filterProps} idPrefix="sheet" />
               </FilterSheet>
+              <Suspense>
+                <SaveSearchButton apiQuery={criteriaQuery(query).toString()} name={saveName} />
+              </Suspense>
             </div>
           </div>
 
