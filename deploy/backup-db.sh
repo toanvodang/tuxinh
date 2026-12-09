@@ -28,6 +28,8 @@ FILE="$BACKUP_DIR/tuxinh-$STAMP.dump"
 envval() { grep -m1 "^$1=" "$APP_DIR/.env" | cut -d= -f2- || true; }
 
 mkdir -p "$BACKUP_DIR"
+# docker compose đọc thư mục hiện tại; chạy bằng `sudo -u deploy` từ /root sẽ lỗi "stat .: permission denied".
+cd "$APP_DIR"
 docker compose -f "$APP_DIR/docker-compose.yml" --env-file "$APP_DIR/.env" exec -T db \
   pg_dump -U tuxinh -d tuxinh --format=custom --compress=6 > "$FILE.tmp"
 mv "$FILE.tmp" "$FILE"
