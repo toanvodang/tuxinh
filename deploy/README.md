@@ -99,6 +99,6 @@ rm restore.dump <file>.dump.gpg
 ## Bảo mật đã có
 
 - Chỉ mở cổng 22, 80, 443; database không mở ra ngoài; SSH chỉ đăng nhập bằng key; fail2ban chặn dò mật khẩu.
-- Web staging có mật khẩu; mọi phản hồi có `X-Robots-Tag: noindex` để Google không index.
+- Web staging mở công khai (đã bỏ mật khẩu 09/12/2026; muốn khoá lại thì bỏ comment `basic_auth` trong Caddyfile); mọi phản hồi có `X-Robots-Tag: noindex` để Google không index.
 - Image private trên GitHub; token kéo image chỉ sống trong lúc deploy.
 - Bí mật chỉ nằm trong `/opt/tuxinh/.env` (chmod 600) và GitHub Secrets.

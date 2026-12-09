@@ -17,10 +17,10 @@
 
 staging.{$DOMAIN} {
 	import staging_common
-	# Chỉ người có mật khẩu mới xem được web staging.
-	basic_auth {
-		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
-	}
+	# 09/12/2026: bỏ mật khẩu để ai có link cũng xem được (vẫn noindex). Muốn khoá lại thì bỏ dấu # 3 dòng dưới.
+	# basic_auth {
+	# 	{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	# }
 	reverse_proxy web:3000
 }
 
