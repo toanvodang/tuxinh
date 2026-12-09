@@ -263,6 +263,17 @@ main {
   background: var(--brand-softer);
 }
 
+/* iOS Safari cho <button> padding mặc định (1px 6px) → icon trong nút tròn cố định kích thước bị lệch tâm. */
+.icon-btn,
+.card-fav,
+.search-form button,
+.password-toggle,
+.combobox-clear,
+.lightbox .lightbox-nav,
+.photo-tile figcaption button {
+  padding: 0;
+}
+
 .icon-btn .dot {
   position: absolute;
   top: 9px;
@@ -392,6 +403,9 @@ main {
 }
 
 .search-form input {
+  /* iOS Safari vẽ thêm kính lúp riêng trong ô type=search (trùng với nút kính lúp bên phải). */
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
   height: 52px;
   padding: 0 60px 0 22px;
@@ -1088,6 +1102,8 @@ main {
   font-weight: 700;
   margin-bottom: 8px;
   padding: 0;
+  /* Safari: legend trong fieldset display:grid bị co về bề rộng nhỏ nhất → "Khoảng giá (đ)" gãy 2 dòng. */
+  white-space: nowrap;
 }
 
 .option-grid {
@@ -1804,9 +1820,29 @@ html.sheet-open {
     height: 52px;
   }
 
-  .seller-card > .btn {
+  /* Hàng nút Theo dõi / Xem tủ luôn xuống dòng riêng, mỗi nút một nửa. Trước đây nhắm `.seller-card > .btn` (cấu trúc cũ)
+     nên không ăn: Safari xếp nút chung hàng với tên, cột tên bị bóp còn 1 chữ/dòng. */
+  .seller-card-actions {
     flex-basis: 100%;
   }
+
+  .seller-card-actions > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .seller-card-actions > .form-message {
+    flex-basis: 100%;
+  }
+
+  .seller-card-actions .btn {
+    width: 100%;
+  }
+}
+
+/* Mọi cỡ màn hình: tên người bán cần tối thiểu ~180px; thiếu chỗ thì nút xuống dòng thay vì bóp tên. */
+.seller-card .info {
+  flex-basis: 180px;
 }
 
 .spec-table {
@@ -3718,6 +3754,12 @@ a.notif-item:hover {
 .password-toggle:hover,
 .password-toggle[aria-pressed="true"] {
   color: var(--brand);
+}
+
+.search-form input::-webkit-search-decoration,
+.search-form input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  display: none;
 }
 
 /* Nút "×" mặc định của ô type=search (màu xanh của trình duyệt): thay bằng dấu × theo màu chữ phụ. */
