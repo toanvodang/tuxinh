@@ -31,6 +31,8 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
+# start.mjs chạy server.js và tự làm nóng trang ISR mỗi lần container khởi động (xem chú thích trong file).
+COPY --chown=node:node docker/start.mjs ./start.mjs
 USER node
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "start.mjs"]

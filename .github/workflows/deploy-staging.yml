@@ -91,17 +91,13 @@ jobs:
             export IMAGE_TAG='$TAG'
             docker compose pull
             docker compose up -d --remove-orphans
+            # Caddyfile được chép đè nhưng container caddy không đổi cấu hình nên không tự khởi động lại: nạp lại tay.
+            docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
             docker logout ghcr.io
             docker image prune -f
-            # Làm nóng: trang dựng lúc build chưa có dữ liệu (CI không có API). Gọi vài lần để Next dựng lại bằng
-            # dữ liệu thật trước khi người dùng / Google vào. Gọi trong mạng nội bộ nên không vướng mật khẩu staging.
-            for i in \$(seq 1 30); do docker compose exec -T web wget -qO- http://api:8080/health/ready >/dev/null 2>&1 && break; sleep 3; done
-            # Lần gọi đầu nhận bản cũ và kích hoạt dựng lại nền (lần đầu API còn lạnh, mất vài giây): lặp tới khi trang chủ có tin.
-            for i in \$(seq 1 20); do
-              docker compose exec -T web wget -qO- http://localhost:3000/ 2>/dev/null | grep -q 'class=\"card' && { echo 'Trang chu da co du lieu'; break; }
-              sleep 3
-            done
-            docker compose exec -T web wget -qO /dev/null http://localhost:3000/sitemap.xml || true"
+            # Làm nóng trang ISR: container web tự làm khi khởi động (frontend/docker/start.mjs), ở đây chỉ chờ xem kết quả.
+            for i in \$(seq 1 40); do docker compose logs web 2>/dev/null | grep -q '\[warm\]' && break; sleep 3; done
+            docker compose logs web 2>/dev/null | grep '\[warm\]' || echo 'Chua thay log lam nong (xem: docker compose logs web)'"
 
       - name: Kiểm tra API đã sẵn sàng
         run: |
