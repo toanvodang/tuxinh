@@ -3,7 +3,7 @@ import { ShieldIcon } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
 import { PostLink } from "@/components/PostLink";
 import { api } from "@/lib/api";
-import { categoryPath, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
+import { categoryPath, CONSIGN_PATH, MARKETPLACE_DESCRIPTION, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 
 // Trang chủ render từ server, làm mới nền mỗi 60 giây (mục 5.1: cache 30–60 giây).
 export const revalidate = 60;
@@ -14,6 +14,7 @@ export default async function HomePage() {
   const hot = feed?.hot ?? [];
   const recent = feed?.recent ?? [];
   const categories = feed?.categories ?? [];
+  const postingOpen = site?.postingOpen ?? false;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -35,17 +36,29 @@ export default async function HomePage() {
         <div className="hero-body">
           <div>
             <h1 id="hero-title">{SITE_TAGLINE}</h1>
-            <p className="hide-mobile">{SITE_DESCRIPTION}</p>
-            <p className="only-mobile">Đăng tin &amp; làm mới miễn phí</p>
+            <p className="hide-mobile">{postingOpen ? MARKETPLACE_DESCRIPTION : SITE_DESCRIPTION}</p>
+            {postingOpen ? (
+              <p className="only-mobile">Đăng tin &amp; làm mới miễn phí</p>
+            ) : (
+              <p className="only-mobile">
+                Đồ si chọn lọc · <Link href={CONSIGN_PATH}>Nhận ký gửi →</Link>
+              </p>
+            )}
           </div>
           <div className="hero-actions">
             <Link href="/tim-kiem" className="btn btn-primary">
               <span className="hide-mobile">Khám phá ngay →</span>
               <span className="only-mobile">Khám phá →</span>
             </Link>
-            <PostLink postingOpen={site?.postingOpen ?? false} href="/dang-tin" className="btn btn-outline hide-mobile">
-              Đăng tin miễn phí
-            </PostLink>
+            {postingOpen ? (
+              <PostLink postingOpen href="/dang-tin" className="btn btn-outline hide-mobile">
+                Đăng tin miễn phí
+              </PostLink>
+            ) : (
+              <Link href={CONSIGN_PATH} className="btn btn-outline hide-mobile">
+                Ký gửi đồ của bạn
+              </Link>
+            )}
           </div>
         </div>
       </section>

@@ -1,7 +1,13 @@
 export const SITE_NAME = "Tủ Xinh";
 export const SITE_TAGLINE = "Món xinh tìm chủ mới.";
+/** Mô tả SEO + panel trang chủ (shop tự bán + nhận ký gửi). Mở sàn lại thì dùng MARKETPLACE_DESCRIPTION. */
 export const SITE_DESCRIPTION =
+  "Đồ si thời trang nữ chọn lọc: ảnh thật, ghi rõ size, số đo và tình trạng. Có đồ không mặc nữa? Gửi Tủ Xinh bán giúp bạn.";
+export const MARKETPLACE_DESCRIPTION =
   "Chợ pass đồ thời trang nữ: đăng tin và làm mới tin miễn phí, tìm theo size, số đo và khu vực gần bạn.";
+
+/** Trang chính sách ký gửi (trang CMS, slug chinh-sach-ky-gui). */
+export const CONSIGN_PATH = "/chinh-sach-ky-gui";
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 

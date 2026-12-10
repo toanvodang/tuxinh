@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CONSIGN_PATH } from "@/lib/site";
 
 /** Khi chỉ shop đăng tin (listing.posting_mode = "staff"): người dùng thường thấy lời mời ký gửi thay cho form đăng tin. */
 export function PostingClosedNote({ compact = false }: { compact?: boolean }) {
@@ -9,7 +10,7 @@ export function PostingClosedNote({ compact = false }: { compact?: boolean }) {
         bán giúp bạn.
       </p>
       <p>
-        <Link href="/chinh-sach-ky-gui">Xem chính sách ký gửi</Link>
+        <Link href={CONSIGN_PATH}>Xem chính sách ký gửi</Link>
       </p>
     </div>
   );
