@@ -753,7 +753,12 @@ export function ListingEditor({ tree, provinces, editSeq, postingOpen }: { tree:
                 ))}
               </ul>
               <p className="hint">
-                Xem đủ trong <Link href="/quy-che" target="_blank">Quy chế hoạt động</Link>. Tin vi phạm bị gỡ, tài khoản có thể bị khoá.
+                {postingOpen && (
+                  <>
+                    Xem đủ trong <Link href="/quy-che" target="_blank">Quy chế hoạt động</Link>.{" "}
+                  </>
+                )}
+                Tin vi phạm bị gỡ, tài khoản có thể bị khoá.
               </p>
             </details>
 

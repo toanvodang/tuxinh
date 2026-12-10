@@ -164,7 +164,8 @@ export function LoginForm({ next, error, reason }: { next: string; error: string
 
 // ---------------------------------------------------------------- Đăng ký
 
-function ConsentChecks({ errors }: { errors: Errors }) {
+/** rules: hiện "Quy chế hoạt động" — chỉ khi mở sàn cho mọi người đăng tin (site.postingOpen). */
+function ConsentChecks({ errors, rules }: { errors: Errors; rules: boolean }) {
   return (
     <>
       {/* Không tích sẵn (mục 6.7): người dùng phải tự tích. Ô xử lý dữ liệu cá nhân tách riêng. */}
@@ -175,11 +176,16 @@ function ConsentChecks({ errors }: { errors: Errors }) {
             Tôi đồng ý với{" "}
             <Link href="/dieu-khoan" target="_blank">
               Điều khoản sử dụng
-            </Link>{" "}
-            và{" "}
-            <Link href="/quy-che" target="_blank">
-              Quy chế hoạt động
             </Link>
+            {rules && (
+              <>
+                {" "}
+                và{" "}
+                <Link href="/quy-che" target="_blank">
+                  Quy chế hoạt động
+                </Link>
+              </>
+            )}
             .
           </span>
         </label>
@@ -202,7 +208,7 @@ function ConsentChecks({ errors }: { errors: Errors }) {
   );
 }
 
-export function RegisterForm({ next, reason }: { next: string; reason?: string | null }) {
+export function RegisterForm({ next, reason, postingOpen }: { next: string; reason?: string | null; postingOpen: boolean }) {
   const router = useRouter();
   const { busy, message, errors, run } = useSubmit();
   const target = safeNext(next);
@@ -240,7 +246,7 @@ export function RegisterForm({ next, reason }: { next: string; reason?: string |
         <Field id="password" label="Mật khẩu" error={errors.password} hint="Tối thiểu 8 ký tự, có cả chữ và số.">
           <PasswordInput {...inputProps("password", errors.password)} autoComplete="new-password" minLength={8} required />
         </Field>
-        <ConsentChecks errors={errors} />
+        <ConsentChecks errors={errors} rules={postingOpen} />
         <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
           {busy ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
         </button>
@@ -258,7 +264,7 @@ export function RegisterForm({ next, reason }: { next: string; reason?: string |
 
 type SignupInfo = { provider: string; name: string | null; email: string | null };
 
-export function CompleteSignupForm({ ticket, next }: { ticket: string; next: string }) {
+export function CompleteSignupForm({ ticket, next, postingOpen }: { ticket: string; next: string; postingOpen: boolean }) {
   const router = useRouter();
   const { busy, message, errors, run } = useSubmit();
   const [info, setInfo] = useState<SignupInfo | null | "expired">(null);
@@ -314,7 +320,7 @@ export function CompleteSignupForm({ ticket, next }: { ticket: string; next: str
       <Field id="displayName" label="Tên hiển thị" error={errors.displayName}>
         <input {...inputProps("displayName", errors.displayName)} defaultValue={info.name ?? ""} maxLength={60} required />
       </Field>
-      <ConsentChecks errors={errors} />
+      <ConsentChecks errors={errors} rules={postingOpen} />
       <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
         {busy ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
       </button>

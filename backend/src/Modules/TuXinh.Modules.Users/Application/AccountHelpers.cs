@@ -136,12 +136,24 @@ internal sealed class UsernameGenerator(AppDbContext db)
 /// <summary>Đồng ý Điều khoản / Quy chế / xử lý dữ liệu cá nhân theo phiên bản hiện hành (mục 6.7).</summary>
 internal sealed class ConsentService(AppDbContext db, IAppSettings settings, RequestInfo request, TimeProvider clock)
 {
-    public async Task<IReadOnlyDictionary<string, string>> CurrentVersionsAsync(CancellationToken ct) => new Dictionary<string, string>
+    /// <summary>
+    /// Văn bản đang yêu cầu đồng ý + phiên bản. Quy chế hoạt động chỉ áp dụng khi mở sàn (listing.posting_mode = "everyone");
+    /// chế độ shop tự bán không có Quy chế → không bắt đồng ý, bật sàn lại thì người dùng phải đồng ý Quy chế.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, string>> CurrentVersionsAsync(CancellationToken ct)
     {
-        [LegalDocuments.Terms] = await settings.GetAsync(SettingKeys.LegalTermsVersion, "1", ct),
-        [LegalDocuments.Rules] = await settings.GetAsync(SettingKeys.LegalRulesVersion, "1", ct),
-        [LegalDocuments.Privacy] = await settings.GetAsync(SettingKeys.LegalPrivacyVersion, "1", ct),
-    };
+        var versions = new Dictionary<string, string>
+        {
+            [LegalDocuments.Terms] = await settings.GetAsync(SettingKeys.LegalTermsVersion, "1", ct),
+            [LegalDocuments.Privacy] = await settings.GetAsync(SettingKeys.LegalPrivacyVersion, "1", ct),
+        };
+        if (await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct) == PostingModes.Everyone)
+        {
+            versions[LegalDocuments.Rules] = await settings.GetAsync(SettingKeys.LegalRulesVersion, "1", ct);
+        }
+
+        return versions;
+    }
 
     /// <summary>Văn bản người dùng chưa đồng ý ở phiên bản hiện hành (văn bản đổi phiên bản → phải đồng ý lại).</summary>
     public async Task<IReadOnlyList<PendingConsentDto>> PendingAsync(Guid userId, CancellationToken ct)

@@ -9,7 +9,7 @@ export function PostingClosedNote({ compact = false }: { compact?: boolean }) {
         bán giúp bạn.
       </p>
       <p>
-        <Link href="/ho-tro">Liên hệ ký gửi</Link>
+        <Link href="/chinh-sach-ky-gui">Xem chính sách ký gửi</Link>
       </p>
     </div>
   );

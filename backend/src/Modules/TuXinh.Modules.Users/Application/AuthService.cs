@@ -71,7 +71,7 @@ internal sealed class AuthService(
 
         if (!body.AcceptTerms)
         {
-            errors["acceptTerms"] = ["Bạn cần đồng ý Điều khoản sử dụng và Quy chế hoạt động."];
+            errors["acceptTerms"] = ["Bạn cần đồng ý Điều khoản sử dụng."];
         }
 
         if (!body.AcceptPrivacy)
@@ -550,7 +550,7 @@ internal sealed class AuthService(
 
         if (!body.AcceptTerms)
         {
-            errors["acceptTerms"] = ["Bạn cần đồng ý Điều khoản sử dụng và Quy chế hoạt động."];
+            errors["acceptTerms"] = ["Bạn cần đồng ý Điều khoản sử dụng."];
         }
 
         if (!body.AcceptPrivacy)

@@ -7,14 +7,14 @@ import { ThemeToggle } from "./ThemeToggle";
 // Link mặc định khi API chưa chạy / lỗi (menu do biên tập sửa trong trang quản trị, mục 7.2).
 const DEFAULT_LINKS = [
   { label: "Điều khoản sử dụng", url: "/dieu-khoan" },
-  { label: "Quy chế hoạt động", url: "/quy-che" },
   { label: "Chính sách bảo mật", url: "/chinh-sach-bao-mat" },
   { label: "Hỗ trợ", url: "/ho-tro" },
 ];
 
 export async function Footer() {
   const site = await api.site();
-  const links = site?.footerMenu.length ? site.footerMenu : DEFAULT_LINKS;
+  // Quy chế hoạt động chỉ dành cho sàn (mọi người đăng tin); shop tự bán thì ẩn dù menu trong CMS còn link.
+  const links = (site?.footerMenu.length ? site.footerMenu : DEFAULT_LINKS).filter((l) => site?.postingOpen || l.url !== "/quy-che");
   return (
     <footer className="site-footer">
       <div className="container footer-row">
