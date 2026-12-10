@@ -121,6 +121,13 @@ export function SettingsAdmin() {
         <NumField ro={readOnly} errors={errors} k="bumpCooldownHours" label="Mỗi tin làm mới cách nhau (giờ)" value={s.bumpCooldownHours} onChange={(v) => set("bumpCooldownHours", v)} />
         <NumField ro={readOnly} errors={errors} k="bumpDailyPerUser" label="Lượt làm mới mỗi tài khoản / ngày" value={s.bumpDailyPerUser} onChange={(v) => set("bumpDailyPerUser", v)} />
         <div className="form-row">
+          <label htmlFor="postmode">Ai được đăng tin</label>
+          <select id="postmode" className="field" value={s.postingMode} onChange={(e) => set("postingMode", e.target.value as PlatformSettings["postingMode"])}>
+            <option value="staff">Chỉ shop (tài khoản quản trị) — tự bán / nhận ký gửi</option>
+            <option value="everyone">Mọi người (sàn rao vặt — cần đăng ký sàn TMĐT với Bộ Công Thương)</option>
+          </select>
+        </div>
+        <div className="form-row">
           <label htmlFor="minver">Mức xác thực tối thiểu để đăng tin</label>
           <select id="minver" className="field" value={s.minVerificationToPost} onChange={(e) => set("minVerificationToPost", e.target.value as PlatformSettings["minVerificationToPost"])}>
             <option value="none">Không cần</option>

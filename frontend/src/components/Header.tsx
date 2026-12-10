@@ -5,6 +5,7 @@ import { AccountButton } from "./AccountButton";
 import { HangerIcon, HeartIcon, MenuIcon, PlusIcon } from "./Icons";
 import { HeaderCategories } from "./HeaderCategories";
 import { NotificationBell } from "./NotificationBell";
+import { PostLink } from "./PostLink";
 import { SearchForm } from "./SearchForm";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -28,6 +29,7 @@ function Logo({ withTagline }: { withTagline?: boolean }) {
  */
 export async function Header() {
   const [categories, site] = await Promise.all([api.categories().then((c) => c ?? []), api.site()]);
+  const postingOpen = site?.postingOpen ?? false;
 
   return (
     <header className="site-header">
@@ -50,7 +52,7 @@ export async function Header() {
               <h2>Tài khoản</h2>
               <ul>
                 <AccountButton variant="drawer" />
-                <li><Link href="/dang-tin">Đăng tin</Link></li>
+                <PostLink postingOpen={postingOpen} href="/dang-tin" wrap="li">Đăng tin</PostLink>
                 <li><Link href="/yeu-thich">Tin đã lưu</Link></li>
                 <li><Link href="/thong-bao">Thông báo</Link></li>
               </ul>
@@ -74,9 +76,9 @@ export async function Header() {
             </Link>
             <AccountButton variant="header" />
             {/* Tablet/laptop nhỏ không có thanh dưới đáy → nút quan trọng nhất phải nằm trên header (mobile: nút + ở BottomNav). */}
-            <Link href="/dang-tin" className="btn btn-primary hide-mobile">
+            <PostLink postingOpen={postingOpen} href="/dang-tin" className="btn btn-primary hide-mobile">
               Đăng tin <PlusIcon size={18} />
-            </Link>
+            </PostLink>
           </div>
         </div>
 

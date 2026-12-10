@@ -75,7 +75,8 @@ public sealed record PlatformSettingsDto(
     string? LegalTermsVersion = null,
     string? LegalRulesVersion = null,
     string? LegalPrivacyVersion = null,
-    string? CommitmentVersion = null);
+    string? CommitmentVersion = null,
+    string? PostingMode = null);
 
 internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings settings, IAdminAuditLog audit)
 {
@@ -102,7 +103,8 @@ internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings sett
         await settings.GetAsync(SettingKeys.LegalTermsVersion, "1", ct),
         await settings.GetAsync(SettingKeys.LegalRulesVersion, "1", ct),
         await settings.GetAsync(SettingKeys.LegalPrivacyVersion, "1", ct),
-        await settings.GetAsync(SettingKeys.ListingCommitmentVersion, "1", ct));
+        await settings.GetAsync(SettingKeys.ListingCommitmentVersion, "1", ct),
+        await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct));
 
     public async Task<IResult> UpdateAsync(Guid actorId, PlatformSettingsDto body, CancellationToken ct)
     {
@@ -139,6 +141,11 @@ internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings sett
         if (!Levels.Contains(body.MinVerificationToPost))
         {
             errors["minVerificationToPost"] = ["Mức xác thực không hợp lệ."];
+        }
+
+        if (body.PostingMode is not null && !PostingModes.All.Contains(body.PostingMode))
+        {
+            errors["postingMode"] = ["Chế độ đăng tin không hợp lệ."];
         }
 
         if (body.ModerationRules is { AbnormalPriceFactor: < 2 or > 100 })
@@ -179,6 +186,10 @@ internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings sett
             (SettingKeys.Watermark, body.Watermark),
             (SettingKeys.AdminMfaHours, body.AdminMfaHours),
         };
+        if (body.PostingMode is not null)
+        {
+            changes.Add((SettingKeys.PostingMode, body.PostingMode));
+        }
 
         var changed = 0;
         foreach (var (key, value) in changes)

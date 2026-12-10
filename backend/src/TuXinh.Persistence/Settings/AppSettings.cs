@@ -123,6 +123,12 @@ public static class SettingKeys
     /// <summary>Mức xác thực tối thiểu để được đăng tin (mục 6.4): "none" | "email" | "phone". Mặc định "email".</summary>
     public const string MinVerificationToPost = "listing.min_verification";
 
+    /// <summary>
+    /// Ai được đăng tin: <see cref="PostingModes.Everyone"/> (sàn rao vặt) hoặc <see cref="PostingModes.Staff"/>
+    /// (chỉ tài khoản quản trị — shop tự bán / nhận ký gửi rồi tự đăng). Mặc định "staff": chưa đăng ký sàn TMĐT.
+    /// </summary>
+    public const string PostingMode = "listing.posting_mode";
+
     /// <summary>Đóng dấu logo mờ góc ảnh tin (mục 4.2). Chỉ áp dụng cho ảnh tải lên sau khi bật.</summary>
     public const string Watermark = "listing.watermark";
 
@@ -148,6 +154,14 @@ public sealed record ModerationRulesSetting(
     bool AbnormalPrice = true,
     decimal AbnormalPriceFactor = 5,
     bool ReportedAccount = true);
+
+public static class PostingModes
+{
+    public const string Everyone = "everyone";
+    public const string Staff = "staff";
+
+    public static readonly string[] All = [Everyone, Staff];
+}
 
 public sealed record ReasonTemplate(string Code, string Text);
 
@@ -180,6 +194,7 @@ internal sealed class PlatformSeeder(TimeProvider clock) : IDataSeeder
             [SettingKeys.LegalPrivacyVersion] = "\"1\"",
             [SettingKeys.MinVerificationToPost] = "\"email\"",
             [SettingKeys.Watermark] = "false",
+            [SettingKeys.PostingMode] = "\"staff\"",
             [SettingKeys.ListingCommitmentVersion] = "\"1\"",
             [SettingKeys.ModerationRules] =
                 """{"bannedKeywords":true,"newAccountFirstListings":3,"contactInDescription":true,"abnormalPrice":true,"abnormalPriceFactor":5,"reportedAccount":true}""",

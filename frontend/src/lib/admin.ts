@@ -193,6 +193,8 @@ export type PlatformSettings = {
   hotMaxPerSeller: number;
   contactRequireLogin: boolean;
   minVerificationToPost: "none" | "email" | "phone";
+  /** "staff": chỉ tài khoản quản trị đăng tin (shop tự bán / ký gửi); "everyone": sàn rao vặt. */
+  postingMode: "everyone" | "staff";
   watermark: boolean;
   adminMfaHours: number;
   legalTermsVersion?: string;

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ShieldIcon } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
+import { PostLink } from "@/components/PostLink";
 import { api } from "@/lib/api";
 import { categoryPath, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 
@@ -42,9 +43,9 @@ export default async function HomePage() {
               <span className="hide-mobile">Khám phá ngay →</span>
               <span className="only-mobile">Khám phá →</span>
             </Link>
-            <Link href="/dang-tin" className="btn btn-outline hide-mobile">
+            <PostLink postingOpen={site?.postingOpen ?? false} href="/dang-tin" className="btn btn-outline hide-mobile">
               Đăng tin miễn phí
-            </Link>
+            </PostLink>
           </div>
         </div>
       </section>

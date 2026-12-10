@@ -55,6 +55,11 @@ internal sealed partial class SellerListingsService(
             return Invalid("file", "Chưa chọn ảnh.");
         }
 
+        if (await CheckPostingOpenAsync(userId, ct) is { } closed)
+        {
+            return closed;
+        }
+
         var maxMb = await settings.GetAsync(SettingKeys.MaxImageMb, 10, ct);
         if (file.Length > maxMb * 1024L * 1024)
         {
@@ -370,6 +375,11 @@ internal sealed partial class SellerListingsService(
             return TypedResults.NotFound();
         }
 
+        if (await CheckPostingOpenAsync(userId, ct) is { } closed)
+        {
+            return closed;
+        }
+
         if (listing.Status != ListingStatus.Active)
         {
             return Problem(StatusCodes.Status409Conflict, "Chỉ làm mới được tin đang hiển thị.", "invalid_status");
@@ -407,6 +417,11 @@ internal sealed partial class SellerListingsService(
 
     public async Task<IResult> RenewAsync(Guid userId, long seq, CancellationToken ct)
     {
+        if (await CheckPostingOpenAsync(userId, ct) is { } closed)
+        {
+            return closed;
+        }
+
         var days = await settings.GetAsync(SettingKeys.ExpireDays, 30, ct);
         return await ChangeAsync(userId, seq, null, (l, now) => l.Renew(now, days), ct);
     }
@@ -466,6 +481,11 @@ internal sealed partial class SellerListingsService(
             return Problem(StatusCodes.Status403Forbidden, "Tài khoản không được phép đăng tin.", "account_locked");
         }
 
+        if (!poster.IsStaff && await PostingStaffOnlyAsync(ct))
+        {
+            return PostingClosed();
+        }
+
         var level = await settings.GetAsync(SettingKeys.MinVerificationToPost, "email", ct);
         if (level == "phone" && !poster.PhoneVerified)
         {
@@ -485,6 +505,23 @@ internal sealed partial class SellerListingsService(
         }
 
         return null;
+    }
+
+    private async Task<bool> PostingStaffOnlyAsync(CancellationToken ct) =>
+        await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct) == PostingModes.Staff;
+
+    private static IResult PostingClosed() => Problem(StatusCodes.Status403Forbidden,
+        "Tủ Xinh hiện chỉ đăng bán đồ của shop. Bạn muốn ký gửi đồ thì liên hệ shop nhé.", "posting_closed");
+
+    /// <summary>Chỉ shop đăng tin (listing.posting_mode = "staff"): chặn tải ảnh, làm mới, gia hạn của người dùng thường.</summary>
+    private async Task<IResult?> CheckPostingOpenAsync(Guid userId, CancellationToken ct)
+    {
+        if (!await PostingStaffOnlyAsync(ct))
+        {
+            return null;
+        }
+
+        return (await posters.GetAsync(userId, ct))?.IsStaff == true ? null : PostingClosed();
     }
 
     private async Task<(Resolved? Value, Dictionary<string, string[]> Errors)> ValidateAsync(

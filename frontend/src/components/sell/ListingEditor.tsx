@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { track } from "@/lib/analytics";
 import { ApiError, apiFetch, apiUpload, loadMe, useMe } from "@/lib/client";
+import { PostingClosedNote } from "./PostingClosedNote";
 import { formatPrice } from "@/lib/format";
 import { DELIVERY_OPTIONS, SHIPPING_FEE_OPTIONS } from "@/lib/listingQuery";
 import { listingPath } from "@/lib/site";
@@ -74,7 +75,7 @@ const BANNED = [
   "Nội dung, hình ảnh phản cảm",
 ];
 
-export function ListingEditor({ tree, provinces, editSeq }: { tree: CategoryTreeNode[]; provinces: Province[]; editSeq: number | null }) {
+export function ListingEditor({ tree, provinces, editSeq, postingOpen }: { tree: CategoryTreeNode[]; provinces: Province[]; editSeq: number | null; postingOpen: boolean }) {
   const router = useRouter();
   const { status: authStatus, me } = useMe();
   const [ready, setReady] = useState(false);
@@ -410,6 +411,7 @@ export function ListingEditor({ tree, provinces, editSeq }: { tree: CategoryTree
 
   // ---------------------------------------------------------------- Giao diện
 
+  if (authStatus === "user" && me && !postingOpen && !me.adminRole) return <PostingClosedNote />;
   if (loadError) return <p className="form-message">{loadError}</p>;
   if (!ready || !me) return <p className="muted" style={{ margin: "48px 0" }}>Đang tải…</p>;
 

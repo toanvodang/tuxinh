@@ -187,7 +187,8 @@ export type MenuLink = { label: string; url: string };
 
 export type Banner = { id: string; title: string; imageUrl: string; imageUrlSmall: string; width: number; height: number; linkUrl: string | null };
 
-export type SiteContent = { headerMenu: MenuLink[]; footerMenu: MenuLink[]; homeBanners: Banner[] };
+/** postingOpen: người dùng thường được đăng tin; false = chỉ shop (tài khoản quản trị) đăng — ẩn nút "Đăng tin". */
+export type SiteContent = { headerMenu: MenuLink[]; footerMenu: MenuLink[]; homeBanners: Banner[]; postingOpen: boolean };
 
 export type ContentPage = {
   slug: string;

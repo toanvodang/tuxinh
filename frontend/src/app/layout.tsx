@@ -5,6 +5,7 @@ import { CookieConsent } from "@/components/CookieConsent";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { themeInitScript } from "@/components/theme";
+import { api } from "@/lib/api";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -52,7 +53,8 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const site = await api.site();
   return (
     // suppressHydrationWarning: script bên dưới đặt data-theme trước khi React chạy.
     <html lang="vi" className={`${sans.variable} ${script.variable}`} suppressHydrationWarning>
@@ -66,7 +68,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Header />
         <main id="main">{children}</main>
         <Footer />
-        <BottomNav />
+        <BottomNav postingOpen={site?.postingOpen ?? false} />
         <CookieConsent />
       </body>
     </html>

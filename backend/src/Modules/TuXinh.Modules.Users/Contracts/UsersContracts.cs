@@ -36,7 +36,8 @@ public sealed record SellerContact(string? Phone, string? ZaloUrl);
 
 /// <summary>Điều kiện đăng tin của một tài khoản (mục 6.4, 6.7).</summary>
 /// <param name="HasPendingConsents">Điều khoản/quy chế đã đổi phiên bản mà người dùng chưa đồng ý lại.</param>
-public sealed record PosterStatus(bool Active, bool EmailVerified, bool PhoneVerified, bool HasPendingConsents);
+/// <param name="IsStaff">Có vai trò quản trị (bất kỳ) — được đăng tin khi chỉ shop đăng (listing.posting_mode = "staff").</param>
+public sealed record PosterStatus(bool Active, bool EmailVerified, bool PhoneVerified, bool HasPendingConsents, bool IsStaff);
 
 public interface IPosterDirectory
 {

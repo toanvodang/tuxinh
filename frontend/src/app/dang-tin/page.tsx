@@ -8,10 +8,10 @@ export const metadata: Metadata = { title: "Đăng tin", robots: { index: false,
 export default async function SellPage({ searchParams }: PageProps<"/dang-tin">) {
   const raw = (await searchParams).sua;
   const seq = Number(Array.isArray(raw) ? raw[0] : raw);
-  const [tree, provinces] = await Promise.all([api.categories(), api.provinces()]);
+  const [tree, provinces, site] = await Promise.all([api.categories(), api.provinces(), api.site()]);
   return (
     <div className="container">
-      <ListingEditor tree={tree ?? []} provinces={provinces ?? []} editSeq={Number.isSafeInteger(seq) && seq > 0 ? seq : null} />
+      <ListingEditor postingOpen={site?.postingOpen ?? false} tree={tree ?? []} provinces={provinces ?? []} editSeq={Number.isSafeInteger(seq) && seq > 0 ? seq : null} />
     </div>
   );
 }

@@ -26,7 +26,8 @@ public sealed record BannerDto(Guid Id, string Title, string ImageUrl, string Im
 
 public sealed record MenuItemDto(string Label, string Url);
 
-public sealed record SiteContentDto(IReadOnlyList<MenuItemDto> HeaderMenu, IReadOnlyList<MenuItemDto> FooterMenu, IReadOnlyList<BannerDto> HomeBanners);
+/// <param name="PostingOpen">Người dùng thường được đăng tin (listing.posting_mode = "everyone"); false = chỉ shop đăng → ẩn nút "Đăng tin".</param>
+public sealed record SiteContentDto(IReadOnlyList<MenuItemDto> HeaderMenu, IReadOnlyList<MenuItemDto> FooterMenu, IReadOnlyList<BannerDto> HomeBanners, bool PostingOpen);
 
 public sealed record AdminPageRow(Guid Id, string Slug, string Title, string? LegalDocument, int CurrentVersion, DateTimeOffset UpdatedAt);
 
@@ -159,7 +160,8 @@ internal sealed partial class ContentService(
         return new SiteContentDto(
             menu.Where(m => m.Location == "header").Select(m => new MenuItemDto(m.Label, m.Url)).ToList(),
             menu.Where(m => m.Location == "footer").Select(m => new MenuItemDto(m.Label, m.Url)).ToList(),
-            banners.Select(ToDto).ToList());
+            banners.Select(ToDto).ToList(),
+            await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct) == PostingModes.Everyone);
     }
 
     public async Task<PageDto?> GetPageAsync(string slug, int? version, CancellationToken ct)

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useCanPost } from "@/components/PostLink";
+import { PostingClosedNote } from "./PostingClosedNote";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { track } from "@/lib/analytics";
@@ -32,9 +34,10 @@ const STATUS_LABELS: Record<MyListingItem["status"], string> = {
 };
 
 /** Quản lý tin (mục 4.3, 4.4): làm mới, đã bán, ẩn/hiện, còn hàng, sửa, xoá; số liệu xem / lưu / liên hệ từng tin. */
-export function MyListings({ submittedSeq }: { submittedSeq: number | null }) {
+export function MyListings({ submittedSeq, postingOpen }: { submittedSeq: number | null; postingOpen: boolean }) {
   const router = useRouter();
   const { status: auth } = useMe();
+  const canPost = useCanPost(postingOpen);
   // ?tab=hidden từ link trong email thông báo.
   const [tab, setTab] = useState<string>(() =>
     typeof window === "undefined" ? "" : (TABS.find((t) => t.id === new URLSearchParams(window.location.search).get("tab"))?.id ?? ""),
@@ -116,10 +119,13 @@ export function MyListings({ submittedSeq }: { submittedSeq: number | null }) {
     <div className="my-listings">
       <div className="account-head">
         <h1 style={{ flex: 1 }}>Tin của tôi</h1>
-        <Link href="/dang-tin" className="btn btn-primary">
-          Đăng tin mới
-        </Link>
+        {canPost && (
+          <Link href="/dang-tin" className="btn btn-primary">
+            Đăng tin mới
+          </Link>
+        )}
       </div>
+      {!canPost && <PostingClosedNote compact />}
       <p className="muted">
         Hôm nay: đã đăng {q.postedToday}/{q.dailyLimit} tin · đã làm mới {q.bumpsToday}/{q.bumpDailyLimit} lượt. Mỗi tin làm mới được 1 lần /{" "}
         {q.bumpCooldownHours} giờ.
@@ -143,7 +149,7 @@ export function MyListings({ submittedSeq }: { submittedSeq: number | null }) {
 
       {page.items.length === 0 ? (
         <p className="muted" style={{ margin: "32px 0" }}>
-          Chưa có tin nào ở mục này. <Link href="/dang-tin">Đăng tin đầu tiên</Link>
+          Chưa có tin nào ở mục này.{canPost && <> <Link href="/dang-tin">Đăng tin đầu tiên</Link></>}
         </p>
       ) : (
         <ul className="my-list">
@@ -180,7 +186,7 @@ export function MyListings({ submittedSeq }: { submittedSeq: number | null }) {
                     {item.status === "Active" && item.expiresAt ? ` · hết hạn ${new Date(item.expiresAt).toLocaleDateString("vi-VN")}` : ""}
                   </p>
                   <div className="my-actions">
-                    {item.status === "Active" && (
+                    {canPost && item.status === "Active" && (
                       <button
                         type="button"
                         className="btn btn-primary"
@@ -191,7 +197,7 @@ export function MyListings({ submittedSeq }: { submittedSeq: number | null }) {
                         {bumpWait > 0 ? `Làm mới sau ${duration(bumpWait)}` : "Làm mới"}
                       </button>
                     )}
-                    {item.status === "Expired" && (
+                    {canPost && item.status === "Expired" && (
                       <button type="button" className="btn btn-primary" disabled={busy === item.seq} onClick={() => void act(item, "renew")}>
                         Còn hàng
                       </button>
@@ -216,7 +222,7 @@ export function MyListings({ submittedSeq }: { submittedSeq: number | null }) {
                         Ẩn
                       </button>
                     )}
-                    {["Active", "Pending", "Hidden", "Expired", "Rejected"].includes(item.status) && (
+                    {canPost && ["Active", "Pending", "Hidden", "Expired", "Rejected"].includes(item.status) && (
                       <Link href={`/dang-tin?sua=${item.seq}`} className="btn btn-outline">
                         Sửa
                       </Link>

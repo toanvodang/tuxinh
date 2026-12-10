@@ -173,11 +173,11 @@ internal sealed class PosterDirectory(AppDbContext db, ConsentService consents) 
     {
         var u = await db.Set<User>().AsNoTracking()
             .Where(x => x.Id == userId)
-            .Select(x => new { x.Status, Email = x.EmailVerifiedAt != null, Phone = x.PhoneVerifiedAt != null })
+            .Select(x => new { x.Status, Email = x.EmailVerifiedAt != null, Phone = x.PhoneVerifiedAt != null, Staff = x.AdminRole != null })
             .FirstOrDefaultAsync(ct);
         return u is null
             ? null
-            : new PosterStatus(u.Status == UserStatus.Active, u.Email, u.Phone, (await consents.PendingAsync(userId, ct)).Count > 0);
+            : new PosterStatus(u.Status == UserStatus.Active, u.Email, u.Phone, (await consents.PendingAsync(userId, ct)).Count > 0, u.Staff);
     }
 }
 
