@@ -143,6 +143,51 @@ public static class SettingKeys
 
     /// <summary>Xác thực 2 lớp của tài khoản quản trị có hiệu lực bao nhiêu giờ trong một phiên đăng nhập.</summary>
     public const string AdminMfaHours = "admin.mfa_hours";
+
+    /// <summary>
+    /// Zalo của shop (SĐT 10 số hoặc link https://zalo.me/...): nút "Nhắn Zalo cho shop" trên trang ký gửi.
+    /// Rỗng = không hiện nút. Xem <see cref="ShopZalo"/>.
+    /// </summary>
+    public const string ShopZalo = "shop.zalo";
+}
+
+/// <summary>Chuẩn hoá Zalo của shop: nhận SĐT Việt Nam 10 số (bỏ khoảng trắng, dấu chấm, gạch) hoặc link https://zalo.me/....</summary>
+public static partial class ShopZalo
+{
+    /// <summary>Giá trị lưu vào cấu hình, hoặc null nếu không hợp lệ. Chuỗi rỗng là hợp lệ (tắt nút).</summary>
+    public static string? Normalize(string? input)
+    {
+        var value = input?.Trim() ?? string.Empty;
+        if (value.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (LinkRegex().IsMatch(value))
+        {
+            return value;
+        }
+
+        var digits = Separators().Replace(value, string.Empty);
+        return PhoneRegex().IsMatch(digits) ? digits : null;
+    }
+
+    /// <summary>Link mở Zalo cho trình duyệt, null nếu chưa cấu hình / không hợp lệ.</summary>
+    public static string? ToUrl(string? stored) => Normalize(stored) switch
+    {
+        null or "" => null,
+        var v when v.StartsWith("https://", StringComparison.Ordinal) => v,
+        var v => $"https://zalo.me/{v}",
+    };
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^https://zalo\.me/[\w.-]{1,100}$")]
+    private static partial System.Text.RegularExpressions.Regex LinkRegex();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^0\d{9}$")]
+    private static partial System.Text.RegularExpressions.Regex PhoneRegex();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"[\s.\-]")]
+    private static partial System.Text.RegularExpressions.Regex Separators();
 }
 
 /// <param name="NewAccountFirstListings">N tin đầu tiên của tài khoản mới phải duyệt tay; 0 = tắt.</param>
@@ -210,6 +255,7 @@ internal sealed class PlatformSeeder(TimeProvider clock) : IDataSeeder
                  {"code":"scam","text":"Dấu hiệu lừa đảo"}]
                 """,
             [SettingKeys.AdminMfaHours] = "12",
+            [SettingKeys.ShopZalo] = "\"\"",
         };
 
         var existing = await db.Set<AppSetting>().Select(s => s.Key).ToListAsync(ct);

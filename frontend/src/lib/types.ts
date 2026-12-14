@@ -188,7 +188,8 @@ export type MenuLink = { label: string; url: string };
 export type Banner = { id: string; title: string; imageUrl: string; imageUrlSmall: string; width: number; height: number; linkUrl: string | null };
 
 /** postingOpen: người dùng thường được đăng tin; false = chỉ shop (tài khoản quản trị) đăng — ẩn nút "Đăng tin". */
-export type SiteContent = { headerMenu: MenuLink[]; footerMenu: MenuLink[]; homeBanners: Banner[]; postingOpen: boolean };
+/** shopZaloUrl: link Zalo của shop (cấu hình shop.zalo), null = chưa cấu hình. */
+export type SiteContent = { headerMenu: MenuLink[]; footerMenu: MenuLink[]; homeBanners: Banner[]; postingOpen: boolean; shopZaloUrl?: string | null };
 
 export type ContentPage = {
   slug: string;

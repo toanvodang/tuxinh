@@ -128,6 +128,20 @@ export function SettingsAdmin() {
           </select>
         </div>
         <div className="form-row">
+          <label htmlFor="shopZalo">Zalo của shop (nút “Nhắn Zalo gửi ảnh đồ” ở trang Chính sách ký gửi)</label>
+          <input
+            id="shopZalo"
+            className="field"
+            inputMode="text"
+            placeholder="0901234567 hoặc https://zalo.me/..."
+            value={s.shopZalo ?? ""}
+            maxLength={120}
+            onChange={(e) => set("shopZalo", e.target.value)}
+            aria-invalid={!!errors.shopZalo}
+          />
+          {errors.shopZalo ? <p className="field-error">{errors.shopZalo[0]}</p> : <p className="hint">Để trống thì ẩn nút.</p>}
+        </div>
+        <div className="form-row">
           <label htmlFor="minver">Mức xác thực tối thiểu để đăng tin</label>
           <select id="minver" className="field" value={s.minVerificationToPost} onChange={(e) => set("minVerificationToPost", e.target.value as PlatformSettings["minVerificationToPost"])}>
             <option value="none">Không cần</option>

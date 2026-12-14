@@ -3434,6 +3434,53 @@ fieldset.form-stack {
   margin: 4px 0;
 }
 
+/* Trang Chính sách ký gửi: khung "Cách gửi đồ" + nút Zalo */
+.consign-guide {
+  margin: 20px 0 28px;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--brand-softer);
+  border: 1px solid var(--brand-soft);
+}
+
+.consign-guide h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.consign-guide ol {
+  margin: 0 0 16px;
+  padding-left: 22px;
+}
+
+.consign-guide li {
+  margin: 6px 0;
+}
+
+.consign-guide .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.consign-guide > p.small {
+  margin: 12px 0 0;
+}
+
+.consign-guide-end {
+  margin-top: 36px;
+}
+
+.consign-guide-end p {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  .consign-guide .btn {
+    width: auto;
+  }
+}
+
 .page-versions {
   margin-top: 40px;
   padding-top: 16px;

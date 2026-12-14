@@ -76,7 +76,8 @@ public sealed record PlatformSettingsDto(
     string? LegalRulesVersion = null,
     string? LegalPrivacyVersion = null,
     string? CommitmentVersion = null,
-    string? PostingMode = null);
+    string? PostingMode = null,
+    string? ShopZalo = null);
 
 internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings settings, IAdminAuditLog audit)
 {
@@ -104,7 +105,8 @@ internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings sett
         await settings.GetAsync(SettingKeys.LegalRulesVersion, "1", ct),
         await settings.GetAsync(SettingKeys.LegalPrivacyVersion, "1", ct),
         await settings.GetAsync(SettingKeys.ListingCommitmentVersion, "1", ct),
-        await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct));
+        await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct),
+        await settings.GetAsync(SettingKeys.ShopZalo, string.Empty, ct));
 
     public async Task<IResult> UpdateAsync(Guid actorId, PlatformSettingsDto body, CancellationToken ct)
     {
@@ -148,6 +150,13 @@ internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings sett
             errors["postingMode"] = ["Chế độ đăng tin không hợp lệ."];
         }
 
+        // null = client cũ không gửi trường này → giữ nguyên giá trị đang lưu.
+        var shopZalo = body.ShopZalo is null ? null : Persistence.Settings.ShopZalo.Normalize(body.ShopZalo);
+        if (body.ShopZalo is not null && shopZalo is null)
+        {
+            errors["shopZalo"] = ["Zalo của shop: số điện thoại 10 số (vd 0901234567) hoặc link https://zalo.me/..."];
+        }
+
         if (body.ModerationRules is { AbnormalPriceFactor: < 2 or > 100 })
         {
             errors["moderationRules.abnormalPriceFactor"] = ["Hệ số giá bất thường: từ 2 đến 100."];
@@ -189,6 +198,11 @@ internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings sett
         if (body.PostingMode is not null)
         {
             changes.Add((SettingKeys.PostingMode, body.PostingMode));
+        }
+
+        if (shopZalo is not null)
+        {
+            changes.Add((SettingKeys.ShopZalo, shopZalo));
         }
 
         var changed = 0;

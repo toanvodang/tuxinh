@@ -195,6 +195,8 @@ export type PlatformSettings = {
   minVerificationToPost: "none" | "email" | "phone";
   /** "staff": chỉ tài khoản quản trị đăng tin (shop tự bán / ký gửi); "everyone": sàn rao vặt. */
   postingMode: "everyone" | "staff";
+  /** Zalo của shop: SĐT 10 số hoặc https://zalo.me/... — nút "Nhắn Zalo" trên trang ký gửi. Rỗng = ẩn nút. */
+  shopZalo: string;
   watermark: boolean;
   adminMfaHours: number;
   legalTermsVersion?: string;

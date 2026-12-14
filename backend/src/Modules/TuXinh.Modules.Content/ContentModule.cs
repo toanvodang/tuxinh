@@ -27,7 +27,8 @@ public sealed record BannerDto(Guid Id, string Title, string ImageUrl, string Im
 public sealed record MenuItemDto(string Label, string Url);
 
 /// <param name="PostingOpen">Người dùng thường được đăng tin (listing.posting_mode = "everyone"); false = chỉ shop đăng → ẩn nút "Đăng tin".</param>
-public sealed record SiteContentDto(IReadOnlyList<MenuItemDto> HeaderMenu, IReadOnlyList<MenuItemDto> FooterMenu, IReadOnlyList<BannerDto> HomeBanners, bool PostingOpen);
+/// <param name="ShopZaloUrl">Link Zalo của shop (cấu hình shop.zalo), null = chưa cấu hình → web không hiện nút "Nhắn Zalo".</param>
+public sealed record SiteContentDto(IReadOnlyList<MenuItemDto> HeaderMenu, IReadOnlyList<MenuItemDto> FooterMenu, IReadOnlyList<BannerDto> HomeBanners, bool PostingOpen, string? ShopZaloUrl);
 
 public sealed record AdminPageRow(Guid Id, string Slug, string Title, string? LegalDocument, int CurrentVersion, DateTimeOffset UpdatedAt);
 
@@ -161,7 +162,8 @@ internal sealed partial class ContentService(
             menu.Where(m => m.Location == "header").Select(m => new MenuItemDto(m.Label, m.Url)).ToList(),
             menu.Where(m => m.Location == "footer").Select(m => new MenuItemDto(m.Label, m.Url)).ToList(),
             banners.Select(ToDto).ToList(),
-            await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct) == PostingModes.Everyone);
+            await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct) == PostingModes.Everyone,
+            ShopZalo.ToUrl(await settings.GetAsync(SettingKeys.ShopZalo, string.Empty, ct)));
     }
 
     public async Task<PageDto?> GetPageAsync(string slug, int? version, CancellationToken ct)
