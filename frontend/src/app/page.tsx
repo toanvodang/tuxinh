@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChatIcon, ShieldIcon } from "@/components/Icons";
+import { ChatIcon, HangerIcon, ShieldIcon } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
 import { PostLink } from "@/components/PostLink";
 import { api } from "@/lib/api";
@@ -15,14 +15,8 @@ export default async function HomePage() {
   const recent = feed?.recent ?? [];
   const categories = feed?.categories ?? [];
   const postingOpen = site?.postingOpen ?? false;
-  // Chế độ chỉ shop: nút "Liên hệ gửi đồ" mở thẳng Zalo của shop (cấu hình shop.zalo); chưa cấu hình thì không hiện.
+  // Chế độ chỉ shop: nút "Liên hệ gửi đồ" mở thẳng Zalo của shop (cấu hình shop.zalo); chưa cấu hình thì trỏ trang chính sách.
   const consignZalo = postingOpen ? null : (site?.shopZaloUrl ?? null);
-  const consignButton = (className: string) =>
-    consignZalo && (
-      <a href={consignZalo} className={`btn btn-outline ${className}`} target="_blank" rel="noopener noreferrer">
-        <ChatIcon size={20} /> Liên hệ gửi đồ
-      </a>
-    );
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -40,7 +34,7 @@ export default async function HomePage() {
     <div className="container">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      <section className="hero" aria-labelledby="hero-title">
+      <section className={`hero${postingOpen ? "" : " hero-with-consign"}`} aria-labelledby="hero-title">
         <div className="hero-body">
           <div>
             <h1 id="hero-title">{SITE_TAGLINE}</h1>
@@ -48,9 +42,7 @@ export default async function HomePage() {
             {postingOpen ? (
               <p className="only-mobile">Đăng tin &amp; làm mới miễn phí</p>
             ) : (
-              <p className="only-mobile">
-                Đồ si chọn lọc · <Link href={CONSIGN_PATH}>Nhận ký gửi →</Link>
-              </p>
+              <p className="only-mobile">Đồ si chọn lọc, ảnh thật</p>
             )}
           </div>
           <div className="hero-actions">
@@ -58,21 +50,39 @@ export default async function HomePage() {
               <span className="hide-mobile">Khám phá ngay →</span>
               <span className="only-mobile">Khám phá →</span>
             </Link>
-            {postingOpen ? (
+            {postingOpen && (
               <PostLink postingOpen href="/dang-tin" className="btn btn-outline hide-mobile">
                 Đăng tin miễn phí
               </PostLink>
-            ) : (
-              <>
-                {consignButton("hide-mobile")}
-                <Link href={CONSIGN_PATH} className="btn btn-ghost hide-mobile">
-                  Chính sách ký gửi
-                </Link>
-              </>
             )}
           </div>
-          {consignButton("only-mobile hero-consign")}
         </div>
+
+        {!postingOpen && (
+          <div className="consign-card" aria-labelledby="consign-title">
+            <span className="consign-badge">
+              <HangerIcon size={16} /> Nhận ký gửi
+            </span>
+            <h2 id="consign-title">Có đồ không mặc nữa?</h2>
+            <p>Gửi Tủ Xinh, shop chụp ảnh, đăng bán và chuyển tiền cho bạn khi bán được.</p>
+            <div className="consign-card-actions">
+              {consignZalo ? (
+                <a href={consignZalo} className="btn btn-primary" target="_blank" rel="noopener noreferrer">
+                  <ChatIcon size={20} /> Liên hệ gửi đồ
+                </a>
+              ) : (
+                <Link href={CONSIGN_PATH} className="btn btn-primary">
+                  Xem cách ký gửi →
+                </Link>
+              )}
+              {consignZalo && (
+                <Link href={CONSIGN_PATH} className="consign-policy-link">
+                  Chính sách ký gửi →
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Banner hẹn giờ do biên tập quản lý (mục 7.2). Không có banner thì không để khung trống. */}

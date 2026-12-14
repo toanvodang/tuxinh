@@ -648,6 +648,65 @@ main {
   flex-wrap: wrap;
 }
 
+/* Chế độ chỉ shop: thẻ "Nhận ký gửi" nổi trên panel — desktop bên phải, mobile thành khối dưới tiêu đề. */
+.hero-with-consign {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+  align-items: center;
+}
+
+.consign-card {
+  margin: 24px 24px 24px 0;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--brand-soft);
+  box-shadow: 0 10px 30px rgb(214 51 105 / 14%);
+}
+
+.consign-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.consign-card h2 {
+  margin: 12px 0 6px;
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.hero .consign-card p {
+  margin: 0 0 18px;
+  font-size: 16px;
+  color: var(--text-muted);
+}
+
+.consign-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.consign-card-actions .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 52px;
+  font-size: 17px;
+}
+
+.consign-policy-link {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--brand);
+}
+
 @media (max-width: 767px) {
   .hero {
     margin-top: 4px;
@@ -658,20 +717,41 @@ main {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
     gap: 12px;
     padding: 16px 18px;
-  }
-
-  /* Nút "Liên hệ gửi đồ" (mở Zalo shop): hàng riêng, rộng hết panel. */
-  .hero-consign {
-    flex-basis: 100%;
-    justify-content: center;
   }
 
   .hero h1 {
     font-size: 26px;
     margin: 0;
+  }
+
+  .hero-with-consign {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .consign-card {
+    margin: 0 12px 12px;
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .consign-card h2 {
+    margin-top: 10px;
+    font-size: 21px;
+  }
+
+  .hero .consign-card p {
+    font-size: 15px;
+    margin-bottom: 14px;
+  }
+
+  .consign-card-actions .btn {
+    flex-basis: 100%;
+  }
+
+  .consign-policy-link {
+    margin: 2px auto 0;
   }
 
   .hero p {
