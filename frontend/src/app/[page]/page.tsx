@@ -48,7 +48,7 @@ export default async function StaticPage({ params }: PageProps<"/[page]">) {
   const page = await api.page(slug);
   if (!page) notFound();
   const versions = page.legalDocument ? ((await api.pageVersions(slug)) ?? []) : [];
-  // Trang ký gửi: thêm hướng dẫn gửi đồ + nút Zalo của shop (nội dung CMS chỉ là chữ, không gắn được nút).
+  // Trang ký gửi: nút Zalo của shop ở đầu trang (nội dung CMS chỉ là chữ, không gắn được nút).
   const consign = `/${slug}` === CONSIGN_PATH;
   const zaloUrl = consign ? ((await api.site())?.shopZaloUrl ?? null) : null;
 
@@ -60,7 +60,6 @@ export default async function StaticPage({ params }: PageProps<"/[page]">) {
       </p>
       {consign && <ConsignGuide zaloUrl={zaloUrl} />}
       <RichText text={stripTitle(page.body, page.title)} />
-      {consign && <ConsignGuide zaloUrl={zaloUrl} variant="end" />}
       {versions.length > 1 && (
         <section className="page-versions">
           <h2>Các phiên bản trước</h2>

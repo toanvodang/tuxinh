@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldIcon } from "@/components/Icons";
+import { ChatIcon, ShieldIcon } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
 import { PostLink } from "@/components/PostLink";
 import { api } from "@/lib/api";
@@ -15,6 +15,14 @@ export default async function HomePage() {
   const recent = feed?.recent ?? [];
   const categories = feed?.categories ?? [];
   const postingOpen = site?.postingOpen ?? false;
+  // Chế độ chỉ shop: nút "Liên hệ gửi đồ" mở thẳng Zalo của shop (cấu hình shop.zalo); chưa cấu hình thì không hiện.
+  const consignZalo = postingOpen ? null : (site?.shopZaloUrl ?? null);
+  const consignButton = (className: string) =>
+    consignZalo && (
+      <a href={consignZalo} className={`btn btn-outline ${className}`} target="_blank" rel="noopener noreferrer">
+        <ChatIcon size={20} /> Liên hệ gửi đồ
+      </a>
+    );
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -55,11 +63,15 @@ export default async function HomePage() {
                 Đăng tin miễn phí
               </PostLink>
             ) : (
-              <Link href={CONSIGN_PATH} className="btn btn-outline hide-mobile">
-                Ký gửi đồ của bạn
-              </Link>
+              <>
+                {consignButton("hide-mobile")}
+                <Link href={CONSIGN_PATH} className="btn btn-ghost hide-mobile">
+                  Chính sách ký gửi
+                </Link>
+              </>
             )}
           </div>
+          {consignButton("only-mobile hero-consign")}
         </div>
       </section>
 
