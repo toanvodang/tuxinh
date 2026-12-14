@@ -17,7 +17,19 @@ const pending = new Map<number, Promise<RevealResult>>();
  * Bắt đăng nhập hay không do API quyết định (cấu hình contact.require_login): API trả 401 thì chuyển sang trang đăng nhập.
  * Giai đoạn 1 tắt; giai đoạn 2 admin bật là xong, không phải sửa hay build lại frontend.
  */
-export function ContactActions({ seq, loginHref, variant }: { seq: number; loginHref: string; variant: "row" | "bar" }) {
+export function ContactActions({
+  seq,
+  loginHref,
+  variant,
+  shopMode = false,
+}: {
+  seq: number;
+  loginHref: string;
+  variant: "row" | "bar";
+  /** Chế độ chỉ shop: người bán là Tủ Xinh → nói "shop" thay cho "người bán". */
+  shopMode?: boolean;
+}) {
+  const sellerWord = shopMode ? "shop" : "người bán";
   const router = useRouter();
   const [contact, setContact] = useState<Contact | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,7 +50,7 @@ export function ContactActions({ seq, loginHref, variant }: { seq: number; login
     if (result.ok) {
       track({ name: "contact_seller", seq, method: "reveal" });
       setContact(result.contact);
-      if (!result.contact.phone && !result.contact.zaloUrl) setMessage("Người bán đã ẩn thông tin liên hệ.");
+      if (!result.contact.phone && !result.contact.zaloUrl) setMessage(shopMode ? "Shop chưa có số liên hệ cho món này." : "Người bán đã ẩn thông tin liên hệ.");
     } else if (result.loginRequired) {
       router.push(loginHref);
     } else {
@@ -111,7 +123,12 @@ export function ContactActions({ seq, loginHref, variant }: { seq: number; login
         {chat}
       </div>
       <p className="contact-hint" role="status">
-        {message ?? (contact ? "Nhắc nhỏ: xem hàng tận nơi trước khi chuyển tiền." : "Bấm Gọi hoặc Zalo để hiện số điện thoại người bán.")}
+        {message ??
+          (contact
+            ? shopMode
+              ? "Nhắn Zalo cho shop nếu cần thêm ảnh hoặc số đo."
+              : "Nhắc nhỏ: xem hàng tận nơi trước khi chuyển tiền."
+            : `Bấm Gọi hoặc Zalo để hiện số điện thoại ${sellerWord}.`)}
       </p>
     </>
   );

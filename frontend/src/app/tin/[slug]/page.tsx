@@ -13,7 +13,7 @@ import { ViewTracker } from "@/components/ViewTracker";
 import { api } from "@/lib/api";
 import { formatDate, formatMonthYear, formatPrice, timeAgo } from "@/lib/format";
 import { DELIVERY_OPTIONS, SHIPPING_FEE_OPTIONS } from "@/lib/listingQuery";
-import { categoryPath, listingPath, parseListingSeq, SITE_NAME, SITE_URL } from "@/lib/site";
+import { categoryPath, CONSIGN_PATH, listingPath, parseListingSeq, SITE_NAME, SITE_URL } from "@/lib/site";
 import type { ListingAttributeValue, ListingDetail } from "@/lib/types";
 import { loginUrl } from "@/lib/loginReason";
 
@@ -83,8 +83,11 @@ function AttributeRows({ attributes }: { attributes: ListingAttributeValue[] }) 
 
 export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) {
   const { slug } = await params;
-  const listing = await load(slug);
+  const [listing, site] = await Promise.all([load(slug), api.site()]);
   if (!listing) notFound();
+  // Chế độ chỉ shop (listing.posting_mode = staff): người bán luôn là Tủ Xinh → bỏ thẻ người bán, cảnh báo kiểu sàn,
+  // theo dõi / chặn / báo cáo. Mở sàn lại (everyone) thì trang tự về như cũ.
+  const shopMode = !(site?.postingOpen ?? false);
 
   const path = listingPath(listing);
   if (`/tin/${slug}` !== path) permanentRedirect(path); // Đổi tiêu đề → slug mới, link cũ vẫn chạy.
@@ -114,7 +117,9 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
         url,
         availability: sold ? "https://schema.org/SoldOut" : expired ? "https://schema.org/Discontinued" : "https://schema.org/InStock",
         itemCondition: condition === "Mới còn tag" ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
-        seller: { "@type": "Person", name: listing.seller.displayName },
+        seller: shopMode
+          ? { "@type": "Organization", name: SITE_NAME, url: SITE_URL }
+          : { "@type": "Person", name: listing.seller.displayName },
       },
     },
     {
@@ -172,7 +177,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
           />
 
           <div className="detail-info">
-            <BlockedSellerNotice username={listing.seller.username} />
+            {!shopMode && <BlockedSellerNotice username={listing.seller.username} />}
             {sold && <p className="status-banner">Tin này đã bán. Xem các món tương tự bên dưới.</p>}
             {expired && <p className="status-banner">Tin đã hết hạn hiển thị.</p>}
 
@@ -191,16 +196,20 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
             <div className="detail-meta muted">
               <p>{[listing.wardName, listing.provinceName].filter(Boolean).join(", ")}</p>
               {/* Tin đăng trước khi có mục "Hình thức giao" thì không có dòng này. */}
-              {listing.delivery.length > 0 && <p>Giao hàng: {deliveryText(listing)}</p>}
-              <p>
-                {listing.publishedAt && <>Đăng ngày {formatDate(listing.publishedAt)} · </>}Làm mới {timeAgo(listing.bumpedAt)}
-              </p>
+              {listing.delivery.length > 0 && <p>Giao hàng: {deliveryText(listing, shopMode)}</p>}
+              {shopMode ? (
+                listing.publishedAt && <p>Đăng ngày {formatDate(listing.publishedAt)}</p>
+              ) : (
+                <p>
+                  {listing.publishedAt && <>Đăng ngày {formatDate(listing.publishedAt)} · </>}Làm mới {timeAgo(listing.bumpedAt)}
+                </p>
+              )}
             </div>
 
             {!sold && !expired && (
               // Giai đoạn 1 chưa có chat trong web → không hiện "Nhắn tin".
               // Xem SĐT: giai đoạn 1 không cần đăng nhập, giai đoạn 2 bắt buộc — bật bằng cấu hình contact.require_login ở API.
-              <ContactActions seq={listing.seq} loginHref={loginHref} variant="row" />
+              <ContactActions seq={listing.seq} loginHref={loginHref} variant="row" shopMode={shopMode} />
             )}
 
             <div className="action-links">
@@ -212,55 +221,27 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
                 <FavoriteButton seq={listing.seq} title={listing.title} variant="detail" initialCount={listing.favoriteCount} />
               )}
               <ShareButton url={url} title={listing.title} />
-              <ReportButton target={{ listingSeq: listing.seq }} label="Báo cáo tin" />
+              {!shopMode && <ReportButton target={{ listingSeq: listing.seq }} label="Báo cáo tin" />}
             </div>
 
-            {/* Cảnh báo cố định cho người mua (mục 5.4); nổi bật hơn khi người bán mới / chưa xác thực SĐT. */}
-            <div className={`alert${strong ? " alert-strong" : ""}`} role="note">
-              <WarningIcon />
-              <p>
-                {strong && (
-                  <strong>
-                    {listing.seller.phoneVerified ? "Người bán mới tham gia." : "Người bán chưa xác thực số điện thoại."}{" "}
-                  </strong>
-                )}
-                {SITE_NAME} không tham gia giao dịch. Kiểm tra hàng trước khi trả tiền, không chuyển cọc cho người lạ, ưu tiên gặp
-                nơi công cộng hoặc nhận hàng COD.
-              </p>
-            </div>
-
-            <section className="seller-card" aria-label="Người bán">
-              <div className="avatar" aria-hidden="true">
-                {listing.seller.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- ảnh 256px đã xử lý sẵn
-                  <img src={listing.seller.avatarUrl} alt="" className="avatar-img" loading="lazy" />
-                ) : (
-                  listing.seller.displayName.trim().charAt(0).toUpperCase()
-                )}
-              </div>
-              <div className="info">
-                <p className="name">{listing.seller.displayName}</p>
-                {(listing.seller.phoneVerified || listing.seller.isFoundingSeller) && (
-                  <div className="seller-badges">
-                    {listing.seller.phoneVerified && (
-                      <span className="verified">
-                        <ShieldIcon size={16} /> Đã xác thực SĐT
-                      </span>
-                    )}
-                    {listing.seller.isFoundingSeller && <span className="verified">★ Shop sáng lập</span>}
-                  </div>
-                )}
-                <p className="sub">
-                  Tham gia từ {formatMonthYear(listing.seller.joinedAt)} · {listing.seller.activeListings} tin đang đăng
-                </p>
-              </div>
-              <div className="seller-card-actions">
-                <SellerActions username={listing.seller.username} variant="follow" />
-                <Link href={`/shop/${listing.seller.username}`} className="btn btn-outline">
-                  Xem tủ →
-                </Link>
-              </div>
-            </section>
+            {shopMode ? (
+              <section className="seller-card" aria-label="Về Tủ Xinh">
+                <div className="avatar" aria-hidden="true">
+                  {SITE_NAME.charAt(0)}
+                </div>
+                <div className="info">
+                  <p className="name">{SITE_NAME}</p>
+                  <p className="sub">Đồ si chọn lọc: ảnh thật, ghi rõ size, số đo và tình trạng. Cần thêm ảnh hoặc số đo, cứ gọi hay nhắn Zalo cho shop.</p>
+                </div>
+                <div className="seller-card-actions">
+                  <Link href={CONSIGN_PATH} className="btn btn-outline">
+                    Ký gửi đồ của bạn →
+                  </Link>
+                </div>
+              </section>
+            ) : (
+              <SellerInfo listing={listing} strong={strong} />
+            )}
 
             <h2 className="h-section">Thông tin sản phẩm</h2>
             <AttributeRows attributes={listing.attributes} />
@@ -300,14 +281,68 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
         )}
       </div>
 
-      {!sold && !expired && <ContactActions seq={listing.seq} loginHref={loginHref} variant="bar" />}
+      {!sold && !expired && <ContactActions seq={listing.seq} loginHref={loginHref} variant="bar" shopMode={shopMode} />}
     </div>
   );
 }
 
-function deliveryText(listing: ListingDetail): string {
+function deliveryText(listing: ListingDetail, shopMode: boolean): string {
   const methods = DELIVERY_OPTIONS.filter((o) => listing.delivery.includes(o.value)).map((o) => o.label);
   const fee = SHIPPING_FEE_OPTIONS.find((o) => o.value === listing.shippingFee);
-  const feeText = fee ? ` — phí ship: ${fee.value === "seller" ? "người bán trả" : fee.label.toLowerCase()}` : "";
+  const feeText = fee ? ` — phí ship: ${fee.value === "seller" ? (shopMode ? "shop trả" : "người bán trả") : fee.label.toLowerCase()}` : "";
   return methods.join(" · ") + feeText;
+}
+
+/** Thẻ người bán + cảnh báo người mua (mục 5.4) — chỉ khi mở sàn; chế độ chỉ shop thì người bán là Tủ Xinh. */
+function SellerInfo({ listing, strong }: { listing: ListingDetail; strong: boolean }) {
+  return (
+    <>
+      {/* Cảnh báo cố định cho người mua (mục 5.4); nổi bật hơn khi người bán mới / chưa xác thực SĐT. */}
+      <div className={`alert${strong ? " alert-strong" : ""}`} role="note">
+        <WarningIcon />
+        <p>
+          {strong && (
+            <strong>
+              {listing.seller.phoneVerified ? "Người bán mới tham gia." : "Người bán chưa xác thực số điện thoại."}{" "}
+            </strong>
+          )}
+          {SITE_NAME} không tham gia giao dịch. Kiểm tra hàng trước khi trả tiền, không chuyển cọc cho người lạ, ưu tiên gặp
+          nơi công cộng hoặc nhận hàng COD.
+        </p>
+      </div>
+
+      <section className="seller-card" aria-label="Người bán">
+        <div className="avatar" aria-hidden="true">
+          {listing.seller.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- ảnh 256px đã xử lý sẵn
+            <img src={listing.seller.avatarUrl} alt="" className="avatar-img" loading="lazy" />
+          ) : (
+            listing.seller.displayName.trim().charAt(0).toUpperCase()
+          )}
+        </div>
+        <div className="info">
+          <p className="name">{listing.seller.displayName}</p>
+          {(listing.seller.phoneVerified || listing.seller.isFoundingSeller) && (
+            <div className="seller-badges">
+              {listing.seller.phoneVerified && (
+                <span className="verified">
+                  <ShieldIcon size={16} /> Đã xác thực SĐT
+                </span>
+              )}
+              {listing.seller.isFoundingSeller && <span className="verified">★ Shop sáng lập</span>}
+            </div>
+          )}
+          <p className="sub">
+            Tham gia từ {formatMonthYear(listing.seller.joinedAt)} · {listing.seller.activeListings} tin đang đăng
+          </p>
+        </div>
+        <div className="seller-card-actions">
+          <SellerActions username={listing.seller.username} variant="follow" />
+          <Link href={`/shop/${listing.seller.username}`} className="btn btn-outline">
+            Xem tủ →
+          </Link>
+        </div>
+      </section>
+    </>
+  );
 }
