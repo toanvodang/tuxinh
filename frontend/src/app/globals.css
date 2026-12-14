@@ -1681,6 +1681,63 @@ html.sheet-open {
   white-space: nowrap;
 }
 
+/* Nút Gọi: bảng chọn "Gọi điện thoại" / "Gọi qua Zalo", mở lên trên (thanh mobile nằm sát đáy). */
+.call-menu-wrap {
+  position: relative;
+}
+
+.call-menu-wrap > .btn {
+  width: 100%;
+}
+
+.call-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 50;
+  min-width: 100%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+}
+
+/* Thanh mobile: nút Gọi ở cột phải → căn bảng theo mép phải cho khỏi tràn màn hình. */
+.contact-bar .call-menu {
+  left: auto;
+  right: 0;
+}
+
+.call-menu a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.call-menu a:hover,
+.call-menu a:focus-visible {
+  background: var(--brand-softer);
+}
+
+.call-menu a svg {
+  flex-shrink: 0;
+  color: var(--brand);
+}
+
+.call-menu small {
+  display: block;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 /* Trang chi tiết trên mobile: chừa chỗ cho thanh Liên hệ dính đáy (thay cho thanh điều hướng). */
 @media (max-width: 767px) {
   main:has(.contact-bar) {

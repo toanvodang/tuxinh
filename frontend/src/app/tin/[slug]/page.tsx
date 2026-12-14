@@ -93,6 +93,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
   if (`/tin/${slug}` !== path) permanentRedirect(path); // Đổi tiêu đề → slug mới, link cũ vẫn chạy.
 
   const url = `${SITE_URL}${path}`;
+  const product = { title: listing.title, price: formatPrice(listing.price), url };
   const loginHref = loginUrl(path, "lien-he");
   const size = listing.attributes.find((a) => a.code === "size" || a.code === "shoe_size")?.values[0];
   const condition = listing.attributes.find((a) => a.code === "condition")?.values[0];
@@ -209,7 +210,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
             {!sold && !expired && (
               // Giai đoạn 1 chưa có chat trong web → không hiện "Nhắn tin".
               // Xem SĐT: giai đoạn 1 không cần đăng nhập, giai đoạn 2 bắt buộc — bật bằng cấu hình contact.require_login ở API.
-              <ContactActions seq={listing.seq} loginHref={loginHref} variant="row" shopMode={shopMode} />
+              <ContactActions seq={listing.seq} loginHref={loginHref} variant="row" shopMode={shopMode} product={product} />
             )}
 
             <div className="action-links">
@@ -281,7 +282,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
         )}
       </div>
 
-      {!sold && !expired && <ContactActions seq={listing.seq} loginHref={loginHref} variant="bar" shopMode={shopMode} />}
+      {!sold && !expired && <ContactActions seq={listing.seq} loginHref={loginHref} variant="bar" shopMode={shopMode} product={product} />}
     </div>
   );
 }
