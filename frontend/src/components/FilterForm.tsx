@@ -27,6 +27,7 @@ export function FilterForm({
   categorySlug,
   idPrefix,
   autoSubmit = false,
+  shopMode = false,
 }: {
   action: string;
   params: SearchParams;
@@ -39,6 +40,8 @@ export function FilterForm({
   idPrefix: string;
   /** true ở thanh lọc desktop: chọn là lọc ngay, ô số lọc khi rời ô / Enter. Bảng trượt mobile: bấm "Áp dụng" (mục 9.2). */
   autoSubmit?: boolean;
+  /** Chế độ chỉ shop đăng: ẩn lọc "ảnh thật" và "người bán đã xác thực" (mở lại khi cho người bán đăng). */
+  shopMode?: boolean;
 }) {
   const sizeAttr = attributes.find((a) => a.code === "size" || a.code === "shoe_size");
   const sizeCode = sizeAttr?.code ?? "size";
@@ -138,26 +141,30 @@ export function FilterForm({
               defaultValue={first(params, "priceMax")}
             />
           </div>
-          <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
-            <input
-              type="checkbox"
-              name="photos"
-              value="1"
-              defaultChecked={first(params, "photos") === "1"}
-              style={{ width: 20, height: 20 }}
-            />
-            Chỉ tin có ảnh thật
-          </label>
-          <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
-            <input
-              type="checkbox"
-              name="verified"
-              value="1"
-              defaultChecked={first(params, "verified") === "1"}
-              style={{ width: 20, height: 20 }}
-            />
-            Người bán đã xác thực SĐT
-          </label>
+          {!shopMode && (
+            <>
+              <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+                <input
+                  type="checkbox"
+                  name="photos"
+                  value="1"
+                  defaultChecked={first(params, "photos") === "1"}
+                  style={{ width: 20, height: 20 }}
+                />
+                Chỉ tin có ảnh thật
+              </label>
+              <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+                <input
+                  type="checkbox"
+                  name="verified"
+                  value="1"
+                  defaultChecked={first(params, "verified") === "1"}
+                  style={{ width: 20, height: 20 }}
+                />
+                Người bán đã xác thực SĐT
+              </label>
+            </>
+          )}
         </fieldset>
 
         <fieldset>

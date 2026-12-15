@@ -27,17 +27,20 @@ export async function ListingBrowser({
 }) {
   const query = toApiQuery(params, category?.category.slug);
   const province = first(params, "province");
-  const [page, provinces, wards] = await Promise.all([
+  const [page, provinces, wards, site] = await Promise.all([
     api.search(query),
     api.provinces(),
     province && /^[a-z0-9-]{1,80}$/.test(province) ? api.wards(province) : Promise.resolve(null),
+    api.site(),
   ]);
   const items = page?.items ?? [];
   const attributes = category?.attributes ?? [];
   const filtered = hasActiveFilters(params);
 
   const categorySlug = category?.category.slug;
-  const filterProps = { action: basePath, params, attributes, provinces: provinces ?? [], wards: wards ?? [], categorySlug };
+  // Chế độ chỉ shop đăng: mọi tin đều của shop → bỏ lọc "ảnh thật", "người bán đã xác thực".
+  const shopMode = !(site?.postingOpen ?? false);
+  const filterProps = { action: basePath, params, attributes, provinces: provinces ?? [], wards: wards ?? [], categorySlug, shopMode };
   // Đổi khi bộ lọc trên URL đổi: dựng lại bảng lọc mobile (đóng lại), bỏ các tin đã "Xem thêm".
   const filterKey = query.toString();
   // Chỉ trang tìm kiếm có từ khoá, chỉ trang đầu (Xem thêm không tính thêm lượt tìm).
