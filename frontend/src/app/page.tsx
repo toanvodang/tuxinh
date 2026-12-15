@@ -162,13 +162,16 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <aside className="notice" aria-label="Lưu ý an toàn">
-        <ShieldIcon />
-        <p style={{ margin: 0 }}>
-          <strong>Mua bán an toàn.</strong> {SITE_NAME} không tham gia giao dịch giữa người mua và người bán. Kiểm tra hàng
-          trước khi trả tiền, không chuyển cọc cho người lạ, ưu tiên gặp nơi công cộng hoặc nhận hàng COD.
-        </p>
-      </aside>
+      {/* Chỉ chế độ chợ: shop tự bán thì Tủ Xinh chính là bên giao dịch, lời nhắc này không còn đúng. */}
+      {postingOpen && (
+        <aside className="notice" aria-label="Lưu ý an toàn">
+          <ShieldIcon />
+          <p style={{ margin: 0 }}>
+            <strong>Mua bán an toàn.</strong> {SITE_NAME} không tham gia giao dịch giữa người mua và người bán. Kiểm tra hàng
+            trước khi trả tiền, không chuyển cọc cho người lạ, ưu tiên gặp nơi công cộng hoặc nhận hàng COD.
+          </p>
+        </aside>
+      )}
     </div>
   );
 }
