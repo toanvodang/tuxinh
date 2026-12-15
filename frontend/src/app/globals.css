@@ -650,7 +650,7 @@ main {
 
 /* Chế độ chỉ shop: thẻ "Nhận ký gửi" nổi trên panel — desktop bên phải, mobile thành khối dưới tiêu đề. */
 .hero-with-consign {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
   align-items: center;
 }
 
@@ -688,23 +688,28 @@ main {
 }
 
 .consign-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.consign-card-actions-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .consign-card-actions .btn {
-  flex: 1 1 auto;
   justify-content: center;
   min-height: 52px;
-  font-size: 17px;
+  padding-inline: 12px;
+  font-size: 16px;
+  white-space: nowrap;
 }
 
-.consign-policy-link {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--brand);
+/* Điện thoại rất hẹp: 2 nút không đủ chỗ thì xếp dọc. */
+@media (max-width: 359px) {
+  .consign-card-actions-2 {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 767px) {
@@ -747,11 +752,8 @@ main {
   }
 
   .consign-card-actions .btn {
-    flex-basis: 100%;
-  }
-
-  .consign-policy-link {
-    margin: 2px auto 0;
+    min-height: 48px;
+    font-size: 15px;
   }
 
   .hero p {

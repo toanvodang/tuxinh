@@ -65,20 +65,15 @@ export default async function HomePage() {
             </span>
             <h2 id="consign-title">Có đồ không mặc nữa?</h2>
             <p>Gửi Tủ Xinh, shop chụp ảnh, đăng bán và chuyển tiền cho bạn khi bán được.</p>
-            <div className="consign-card-actions">
-              {consignZalo ? (
-                <a href={consignZalo} className="btn btn-primary" target="_blank" rel="noopener noreferrer">
-                  <ChatIcon size={20} /> Liên hệ gửi đồ
-                </a>
-              ) : (
-                <Link href={CONSIGN_PATH} className="btn btn-primary">
-                  Xem cách ký gửi →
-                </Link>
-              )}
+            {/* 2 nút cạnh nhau: xem chính sách + nhắn Zalo shop. Chưa nhập Zalo của shop (Cấu hình) thì chỉ còn nút chính sách. */}
+            <div className={`consign-card-actions${consignZalo ? " consign-card-actions-2" : ""}`}>
+              <Link href={CONSIGN_PATH} className={`btn ${consignZalo ? "btn-outline" : "btn-primary"}`}>
+                Xem cách ký gửi
+              </Link>
               {consignZalo && (
-                <Link href={CONSIGN_PATH} className="consign-policy-link">
-                  Chính sách ký gửi →
-                </Link>
+                <a href={consignZalo} className="btn btn-primary" target="_blank" rel="noopener noreferrer">
+                  <ChatIcon size={20} /> Liên hệ ký gửi
+                </a>
               )}
             </div>
           </div>
