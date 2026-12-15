@@ -1,0 +1,16 @@
+# Trang thật: web <PROD_DOMAIN>, API api.<PROD_DOMAIN>. Các tên miền còn lại chuyển hướng 301 về trang chính.
+# Container: prod-web / prod-api (alias trong mạng tuxinh-edge, xem deploy/production/docker-compose.yml).
+
+{$PROD_DOMAIN} {
+	import common
+	import upstream prod-web:3000
+}
+
+api.{$PROD_DOMAIN} {
+	import common
+	import upstream prod-api:8080
+}
+
+www.{$PROD_DOMAIN}, {$PROD_ALT_DOMAIN}, www.{$PROD_ALT_DOMAIN} {
+	redir https://{$PROD_DOMAIN}{uri} permanent
+}

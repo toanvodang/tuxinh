@@ -1,0 +1,37 @@
+# Caddy dùng chung cho staging và production trên cùng một VPS: giữ cổng 80/443, lo HTTPS,
+# chuyển request vào web/api của từng môi trường qua mạng Docker "tuxinh-edge".
+# Đặt tại /opt/tuxinh-proxy trên server cùng file .env (xem .env.example cùng thư mục).
+# Không chạy tay: GitHub Actions gọi start.sh sau mỗi lần deploy staging hoặc production.
+name: tuxinh-proxy
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      STAGING_DOMAIN: ${STAGING_DOMAIN:?Thiếu STAGING_DOMAIN trong /opt/tuxinh-proxy/.env}
+      PROD_DOMAIN: ${PROD_DOMAIN:?Thiếu PROD_DOMAIN trong /opt/tuxinh-proxy/.env}
+      PROD_ALT_DOMAIN: ${PROD_ALT_DOMAIN:?Thiếu PROD_ALT_DOMAIN trong /opt/tuxinh-proxy/.env}
+      # Chỉ dùng khi bật lại mật khẩu staging (xem sites/staging.caddy).
+      BASIC_AUTH_USER: ${BASIC_AUTH_USER:-}
+      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - edge
+
+networks:
+  edge:
+    external: true
+    name: tuxinh-edge
+
+volumes:
+  caddy-data:
+  caddy-config:

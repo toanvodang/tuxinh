@@ -11,7 +11,10 @@
 #   BACKUP_R2_BUCKET            vd tuxinh-backups
 #   BACKUP_R2_ACCESS_KEY_ID     token R2 riêng, chỉ có quyền trên bucket backup
 #   BACKUP_R2_SECRET_ACCESS_KEY
+#   BACKUP_R2_PREFIX            thư mục trong bucket, mặc định "db" (staging); production đặt "production"
 #   BACKUP_PASSPHRASE           mật khẩu mã hoá — LƯU THÊM MỘT BẢN NGOÀI SERVER, mất là không giải mã được backup
+#
+# Production chạy cùng máy: APP_DIR=/opt/tuxinh-prod BACKUP_DIR=/var/backups/tuxinh-prod bash backup-db.sh
 #
 # Khôi phục (xem thêm deploy/README.md):
 #   gpg -d tuxinh-....dump.gpg > file.dump        # chỉ khi lấy bản từ R2
@@ -44,6 +47,9 @@ if [[ -z "$BUCKET" ]]; then
   exit 0
 fi
 
+PREFIX="$(envval BACKUP_R2_PREFIX)"
+PREFIX="${PREFIX:-db}"
+
 PASSPHRASE="$(envval BACKUP_PASSPHRASE)"
 if [[ ${#PASSPHRASE} -lt 20 ]]; then
   echo "$(date -Is) LỖI: BACKUP_PASSPHRASE trống hoặc ngắn hơn 20 ký tự — không đẩy bản chưa mã hoá lên R2" >&2
@@ -64,7 +70,7 @@ AWS_SECRET_ACCESS_KEY="$(envval BACKUP_R2_SECRET_ACCESS_KEY)" \
 docker run --rm -v "$BACKUP_DIR:/backup:ro" \
   -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION=auto \
   -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
-  amazon/aws-cli s3 cp "/backup/$(basename "$ENC")" "s3://$BUCKET/db/$(basename "$ENC")" \
+  amazon/aws-cli s3 cp "/backup/$(basename "$ENC")" "s3://$BUCKET/$PREFIX/$(basename "$ENC")" \
   --endpoint-url "$(envval R2_ENDPOINT)" --only-show-errors
 
-echo "$(date -Is) R2 ok: s3://$BUCKET/db/$(basename "$ENC") ($(du -h "$ENC" | cut -f1))"
+echo "$(date -Is) R2 ok: s3://$BUCKET/$PREFIX/$(basename "$ENC") ($(du -h "$ENC" | cut -f1))"

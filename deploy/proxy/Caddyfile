@@ -1,0 +1,31 @@
+# Caddy chung cho staging + production. Mỗi môi trường khai báo tên miền của mình trong sites/*.caddy.
+# Caddy tự xin và gia hạn chứng chỉ HTTPS (Let's Encrypt): các bản ghi DNS phải trỏ về IP server
+# và để "DNS only" (đám mây xám) trên Cloudflare.
+
+{
+	servers {
+		# Phòng khi bật đám mây cam (proxy Cloudflare): chỉ tin header IP thật khi request đến từ dải IP của Cloudflare
+		# (https://www.cloudflare.com/ips/). Để đám mây xám thì không ảnh hưởng gì.
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+(common) {
+	encode zstd gzip
+	header -Server
+	log {
+		output stdout
+		format console
+	}
+}
+
+# Chuyển request vào một container. API đọc IP người dùng từ X-Forwarded-For (tin Caddy vì cùng mạng Docker),
+# ghi đè bằng IP thật để bộ giới hạn tần suất / chống spam không nhầm mọi người thành một IP của Cloudflare.
+(upstream) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+
+import sites/*.caddy

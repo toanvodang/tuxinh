@@ -1,0 +1,118 @@
+# Deploy trang thật (production). KHÔNG tự chạy khi push: vào tab Actions → Deploy production → Run workflow.
+# Nên deploy đúng commit đã chạy ổn trên staging. Chưa khai báo biến PROD_DOMAIN thì workflow tự bỏ qua.
+# Cần khai báo: xem deploy/README.md, mục Production.
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Nhánh, tag hoặc mã commit cần deploy"
+        required: true
+        default: main
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: vars.PROD_DOMAIN != ''
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - id: meta
+        run: |
+          echo "tag=prod-$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Đăng nhập GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build + push API
+        run: |
+          image=ghcr.io/${{ steps.meta.outputs.owner }}/tuxinh-api
+          docker build ./backend \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            -t $image:${{ steps.meta.outputs.tag }} -t $image:production
+          docker push --all-tags $image
+
+      # Web phải build riêng cho production: địa chỉ trang, API, GA... được gắn cứng lúc build.
+      - name: Build + push web
+        run: |
+          image=ghcr.io/${{ steps.meta.outputs.owner }}/tuxinh-web
+          docker build ./frontend \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --build-arg NEXT_PUBLIC_SITE_URL=https://${{ vars.PROD_DOMAIN }} \
+            --build-arg NEXT_PUBLIC_API_URL=https://api.${{ vars.PROD_DOMAIN }} \
+            --build-arg NEXT_PUBLIC_IMAGE_URL=${{ vars.PROD_IMAGE_URL }} \
+            --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.PROD_TURNSTILE_SITE_KEY }} \
+            --build-arg NEXT_PUBLIC_GA_ID=${{ vars.PROD_GA_ID }} \
+            --build-arg NEXT_PUBLIC_GSC_VERIFICATION=${{ vars.PROD_GSC_VERIFICATION }} \
+            -t $image:${{ steps.meta.outputs.tag }} -t $image:production
+          docker push --all-tags $image
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    # Environment "production" trên GitHub: bật "Required reviewers" nếu muốn phải bấm duyệt trước khi lên trang thật.
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          sparse-checkout: deploy
+
+      - name: Chuẩn bị SSH
+        run: |
+          install -d -m 700 ~/.ssh
+          echo "${{ secrets.PROD_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.PROD_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Chép cấu hình + khởi động bản mới
+        env:
+          HOST: ${{ vars.PROD_HOST }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          ssh_opts="-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes"
+          scp $ssh_opts deploy/production/docker-compose.yml deploy/backup-db.sh "deploy@$HOST:/opt/tuxinh-prod/"
+          ssh $ssh_opts "deploy@$HOST" "mkdir -p /opt/tuxinh-proxy/sites"
+          scp $ssh_opts deploy/proxy/docker-compose.yml deploy/proxy/Caddyfile deploy/proxy/start.sh "deploy@$HOST:/opt/tuxinh-proxy/"
+          scp $ssh_opts deploy/proxy/sites/*.caddy "deploy@$HOST:/opt/tuxinh-proxy/sites/"
+          ssh $ssh_opts "deploy@$HOST" "set -e
+            bash /opt/tuxinh-proxy/start.sh check
+            docker network inspect tuxinh-edge >/dev/null 2>&1 || docker network create tuxinh-edge >/dev/null
+            cd /opt/tuxinh-prod
+            echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+            export IMAGE_TAG='$TAG'
+            docker compose pull
+            docker compose up -d --remove-orphans
+            bash /opt/tuxinh-proxy/start.sh
+            docker logout ghcr.io
+            # Xoá image không container nào dùng và cũ hơn 7 ngày (ổ 40 GB: mỗi lần deploy để lại ~1 GB image cũ).
+            # Bản cũ vẫn còn trên registry: muốn quay lại thì docker compose pull tự tải về.
+            docker image prune -af --filter until=168h >/dev/null
+            for i in \$(seq 1 40); do docker compose logs web 2>/dev/null | grep -q '\[warm\]' && break; sleep 3; done
+            docker compose logs web 2>/dev/null | grep '\[warm\]' || echo 'Chua thay log lam nong (xem: docker compose logs web)'
+            echo \"Ban dang chay: $TAG (quay ve ban truoc: IMAGE_TAG=prod-<ma-commit> docker compose up -d)\""
+
+      - name: Kiểm tra trang đã sẵn sàng
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "https://api.${{ vars.PROD_DOMAIN }}/health/ready" && curl -fsS -o /dev/null "https://${{ vars.PROD_DOMAIN }}/"; then
+              echo; echo "Deploy OK: https://${{ vars.PROD_DOMAIN }}"; exit 0
+            fi
+            sleep 5
+          done
+          echo "Trang chưa sẵn sàng sau 150 giây — xem log: cd /opt/tuxinh-prod && docker compose logs api web" >&2
+          exit 1

@@ -1,35 +1,24 @@
-# Server staging: web (Next.js) + api (ASP.NET Core) + PostgreSQL/PostGIS, Caddy đứng trước lo HTTPS.
+# Server staging: web (Next.js) + api (ASP.NET Core) + PostgreSQL/PostGIS.
+# HTTPS do Caddy chung lo (deploy/proxy, dùng chung với production): Caddy gọi vào staging-web / staging-api
+# qua mạng Docker "tuxinh-edge".
 # Đặt tại /opt/tuxinh trên server cùng file .env (xem .env.example cùng thư mục).
 # GitHub Actions deploy bằng: docker compose pull && docker compose up -d
 name: tuxinh-staging
 
 services:
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      DOMAIN: ${DOMAIN}
-      BASIC_AUTH_USER: ${BASIC_AUTH_USER}
-      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - web
-      - api
-
   web:
     image: ghcr.io/${GHCR_OWNER}/tuxinh-web:${IMAGE_TAG:-staging}
     restart: unless-stopped
     environment:
       # Next.js gọi API qua mạng nội bộ Docker, không đi vòng ra Internet.
-      API_URL: http://api:8080
+      # Dùng alias staging-api: trong mạng tuxinh-edge, tên "api" trùng với API của production.
+      API_URL: http://staging-api:8080
     expose:
       - "3000"
+    networks:
+      default:
+      edge:
+        aliases: [staging-web]
     depends_on:
       - api
 
@@ -74,6 +63,10 @@ services:
       - "8080"
     volumes:
       - api-logs:/app/logs
+    networks:
+      default:
+      edge:
+        aliases: [staging-api]
     depends_on:
       db:
         condition: service_healthy
@@ -93,8 +86,12 @@ services:
       interval: 5s
       retries: 20
 
+networks:
+  # Mạng chung với Caddy (deploy/proxy). Database KHÔNG nối vào đây.
+  edge:
+    external: true
+    name: tuxinh-edge
+
 volumes:
-  caddy-data:
-  caddy-config:
   db-data:
   api-logs:

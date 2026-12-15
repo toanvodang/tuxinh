@@ -83,18 +83,26 @@ jobs:
         run: |
           ssh_opts="-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes"
           # backup-db.sh chép kèm để cron (bash /opt/tuxinh/backup-db.sh) luôn chạy bản mới nhất.
-          scp $ssh_opts deploy/staging/docker-compose.yml deploy/staging/Caddyfile deploy/backup-db.sh "deploy@$HOST:/opt/tuxinh/"
+          scp $ssh_opts deploy/staging/docker-compose.yml deploy/backup-db.sh "deploy@$HOST:/opt/tuxinh/"
+          # Caddy chung với production (deploy/proxy): chép cả 2 file site để server luôn khớp với repo.
+          ssh $ssh_opts "deploy@$HOST" "mkdir -p /opt/tuxinh-proxy/sites"
+          scp $ssh_opts deploy/proxy/docker-compose.yml deploy/proxy/Caddyfile deploy/proxy/start.sh "deploy@$HOST:/opt/tuxinh-proxy/"
+          scp $ssh_opts deploy/proxy/sites/*.caddy "deploy@$HOST:/opt/tuxinh-proxy/sites/"
           # Token chỉ sống trong lần chạy này: server đăng nhập registry để kéo image private, xong thì đăng xuất.
           ssh $ssh_opts "deploy@$HOST" "set -e
+            # Thiếu /opt/tuxinh-proxy/.env thì dừng TRƯỚC khi đụng vào container đang chạy.
+            bash /opt/tuxinh-proxy/start.sh check
+            docker network inspect tuxinh-edge >/dev/null 2>&1 || docker network create tuxinh-edge >/dev/null
             cd /opt/tuxinh
             echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
             export IMAGE_TAG='$TAG'
             docker compose pull
             docker compose up -d --remove-orphans
-            # Caddyfile được chép đè nhưng container caddy không đổi cấu hình nên không tự khởi động lại: nạp lại tay.
-            docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+            bash /opt/tuxinh-proxy/start.sh
             docker logout ghcr.io
-            docker image prune -f
+            # Xoá image không container nào dùng và cũ hơn 7 ngày (ổ 40 GB: mỗi lần deploy để lại ~1 GB image cũ).
+            # Bản cũ vẫn còn trên registry: muốn quay lại thì docker compose pull tự tải về.
+            docker image prune -af --filter until=168h >/dev/null
             # Làm nóng trang ISR: container web tự làm khi khởi động (frontend/docker/start.mjs), ở đây chỉ chờ xem kết quả.
             for i in \$(seq 1 40); do docker compose logs web 2>/dev/null | grep -q '\[warm\]' && break; sleep 3; done
             docker compose logs web 2>/dev/null | grep '\[warm\]' || echo 'Chua thay log lam nong (xem: docker compose logs web)'"

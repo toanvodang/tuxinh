@@ -1,0 +1,93 @@
+# Trang thật (production): web (Next.js) + api (ASP.NET Core) + PostgreSQL/PostGIS.
+# Chạy chung VPS với staging nhưng tách hẳn: thư mục, database, khoá JWT, bucket ảnh riêng.
+# HTTPS do Caddy chung lo (deploy/proxy): Caddy gọi vào prod-web / prod-api qua mạng Docker "tuxinh-edge".
+# Đặt tại /opt/tuxinh-prod trên server cùng file .env (xem .env.example cùng thư mục).
+# GitHub Actions deploy (tab Actions → Deploy production → Run workflow) bằng: docker compose pull && docker compose up -d
+name: tuxinh-prod
+
+services:
+  web:
+    image: ghcr.io/${GHCR_OWNER}/tuxinh-web:${IMAGE_TAG:-production}
+    restart: unless-stopped
+    environment:
+      # Next.js gọi API qua mạng nội bộ Docker. Dùng alias prod-api: trong mạng tuxinh-edge, tên "api" trùng với staging.
+      API_URL: http://prod-api:8080
+    expose:
+      - "3000"
+    networks:
+      default:
+      edge:
+        aliases: [prod-web]
+    depends_on:
+      - api
+
+  api:
+    image: ghcr.io/${GHCR_OWNER}/tuxinh-api:${IMAGE_TAG:-production}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Main: Host=db;Port=5432;Database=tuxinh;Username=tuxinh;Password=${POSTGRES_PASSWORD:?Thiếu POSTGRES_PASSWORD trong .env}
+      Database__MigrateOnStartup: "true"
+      # Không có dữ liệu mẫu (API từ chối khởi động nếu bật ở Production).
+      Database__SeedDemoData: "false"
+      Storage__PublicBaseUrl: ${IMAGE_BASE_URL:-}
+      # Kho ảnh Cloudflare R2: bucket RIÊNG cho trang thật, không dùng chung với staging.
+      Storage__ServiceUrl: ${R2_ENDPOINT:-}
+      Storage__Bucket: ${R2_BUCKET:-tuxinh-images-prod}
+      Storage__AccessKey: ${R2_ACCESS_KEY_ID:-}
+      Storage__SecretKey: ${R2_SECRET_ACCESS_KEY:-}
+      Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}
+      Cors__AllowedOrigins__0: https://${DOMAIN}
+      # Web <DOMAIN> và API api.<DOMAIN> cùng tên miền gốc → cookie SameSite=Lax dùng được.
+      Auth__Jwt__SigningKey: ${JWT_SIGNING_KEY:?Thiếu JWT_SIGNING_KEY trong .env}
+      Auth__WebBaseUrl: https://${DOMAIN}
+      Auth__ApiBaseUrl: https://api.${DOMAIN}
+      Auth__BootstrapAdminEmails__0: ${ADMIN_EMAIL:-}
+      Auth__Facebook__AppId: ${FACEBOOK_APP_ID:-}
+      Auth__Facebook__AppSecret: ${FACEBOOK_APP_SECRET:-}
+      Auth__Zalo__AppId: ${ZALO_APP_ID:-}
+      Auth__Zalo__AppSecret: ${ZALO_APP_SECRET:-}
+      Email__Host: ${SMTP_HOST:-}
+      Email__Port: ${SMTP_PORT:-587}
+      Email__EnableSsl: ${SMTP_ENABLE_SSL:-true}
+      Email__Username: ${SMTP_USERNAME:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__FromAddress: ${SMTP_FROM:-}
+      # Caddy nằm trong mạng Docker (dải 172.16.0.0/12): tin header X-Forwarded-For từ nó.
+      ReverseProxy__KnownNetworks__0: 172.16.0.0/12
+      Sentry__Dsn: ${SENTRY_DSN:-}
+    expose:
+      - "8080"
+    volumes:
+      - api-logs:/app/logs
+    networks:
+      default:
+      edge:
+        aliases: [prod-api]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tuxinh
+      POSTGRES_USER: tuxinh
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # Không mở cổng DB ra ngoài, không nối vào mạng tuxinh-edge: chỉ api của production kết nối được.
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tuxinh -d tuxinh"]
+      interval: 5s
+      retries: 20
+
+networks:
+  edge:
+    external: true
+    name: tuxinh-edge
+
+volumes:
+  db-data:
+  api-logs:

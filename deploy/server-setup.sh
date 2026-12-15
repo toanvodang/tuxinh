@@ -92,19 +92,21 @@ systemctl reload ssh || systemctl reload sshd
 systemctl enable --now fail2ban
 
 echo "==> Thư mục ứng dụng + backup"
-install -d -o deploy -g deploy /opt/tuxinh
-install -d -o deploy -g deploy -m 700 /var/backups/tuxinh
+# /opt/tuxinh = staging, /opt/tuxinh-prod = trang thật, /opt/tuxinh-proxy = Caddy dùng chung (deploy/proxy).
+install -d -o deploy -g deploy /opt/tuxinh /opt/tuxinh-prod /opt/tuxinh-proxy /opt/tuxinh-proxy/sites
+install -d -o deploy -g deploy -m 700 /var/backups/tuxinh /var/backups/tuxinh-prod
 if [[ -f /root/backup-db.sh ]]; then
   install -o deploy -g deploy -m 644 /root/backup-db.sh /opt/tuxinh/backup-db.sh
+  install -o deploy -g deploy -m 644 /root/backup-db.sh /opt/tuxinh-prod/backup-db.sh
 fi
-# Script nằm trong /opt/tuxinh: mỗi lần deploy, GitHub Actions chép bản mới nhất đè lên.
+# Script nằm trong thư mục ứng dụng: mỗi lần deploy, GitHub Actions chép bản mới nhất đè lên.
 cat > /etc/cron.d/tuxinh-backup <<'CRON'
-# Backup database Tủ Xinh lúc 02:30 mỗi ngày (giờ server).
+# Backup database Tủ Xinh mỗi ngày (giờ server): staging 02:30, trang thật 03:00.
 30 2 * * * deploy bash /opt/tuxinh/backup-db.sh >> /var/backups/tuxinh/backup.log 2>&1
+0 3 * * * deploy APP_DIR=/opt/tuxinh-prod BACKUP_DIR=/var/backups/tuxinh-prod bash /opt/tuxinh-prod/backup-db.sh >> /var/backups/tuxinh-prod/backup.log 2>&1
 CRON
 
 echo
-echo "Xong. Bước tiếp theo:"
-echo "  1. Chép deploy/staging/{docker-compose.yml,Caddyfile} vào /opt/tuxinh"
-echo "  2. Tạo /opt/tuxinh/.env từ .env.example (chmod 600, chown deploy)"
-echo "  3. Khai báo secrets/variables trên GitHub (xem deploy/README.md) rồi push lên main"
+echo "Xong. Bước tiếp theo: xem deploy/README.md"
+echo "  1. Tạo .env cho /opt/tuxinh-proxy, /opt/tuxinh (staging), /opt/tuxinh-prod (trang thật)"
+echo "  2. Khai báo secrets/variables trên GitHub rồi push lên main / chạy Deploy production"

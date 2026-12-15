@@ -147,11 +147,9 @@ Server test (staging) tự deploy khi push lên `main`: xem hướng dẫn cài 
 - Google Search Console: xác minh bằng bản ghi DNS (khuyên dùng) hoặc đặt `NEXT_PUBLIC_GSC_VERIFICATION`; khai báo `/sitemap.xml`.
 - Số liệu nghiệp vụ (tin mới, liên hệ, push, từ khoá...) không phụ thuộc GA: xem ở `/quan-tri/thong-ke`.
 
-Production (dự kiến):
-
-- 1 VPS Linux (Ubuntu 24.04), Docker Compose: web (Next standalone) + api + PostgreSQL; Cloudflare đứng trước, chỉ nhận traffic từ Cloudflare.
-- Backup PostgreSQL hằng ngày lên R2 (bắt buộc vì DB nằm chung máy).
-- Biến môi trường production: xem `.env.example`. Khi chạy nhiều instance API: tắt `Database:MigrateOnStartup`, chạy migration trong bước deploy.
+Production: chạy chung VPS với staging (Docker Compose: web + api + PostgreSQL, một Caddy dùng chung lo HTTPS), deploy tay bằng
+workflow **Deploy production**, backup PostgreSQL hằng ngày lên R2 (bắt buộc vì DB nằm chung máy). Cài đặt: xem [deploy/README.md](deploy/README.md#production).
+Khi chạy nhiều instance API: tắt `Database:MigrateOnStartup`, chạy migration trong bước deploy.
 
 ## Tiến độ
 

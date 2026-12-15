@@ -1,0 +1,24 @@
+# Staging: web staging.<STAGING_DOMAIN>, API api-staging.<STAGING_DOMAIN>.
+# Container: staging-web / staging-api (alias trong mạng tuxinh-edge, xem deploy/staging/docker-compose.yml).
+
+(staging_common) {
+	import common
+	# Staging không bao giờ được Google index (tránh lộ bản dở và trùng nội dung với trang thật).
+	header X-Robots-Tag "noindex, nofollow"
+}
+
+staging.{$STAGING_DOMAIN} {
+	import staging_common
+	# 09/12/2026: bỏ mật khẩu để ai có link cũng xem được (vẫn noindex). Muốn khoá lại thì bỏ dấu # 3 dòng dưới
+	# và điền BASIC_AUTH_* trong /opt/tuxinh-proxy/.env.
+	# basic_auth {
+	# 	{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	# }
+	import upstream staging-web:3000
+}
+
+# API không đặt mật khẩu: trình duyệt gọi trực tiếp (Xem thêm, lượt xem) và chỉ trả dữ liệu mẫu công khai.
+api-staging.{$STAGING_DOMAIN} {
+	import staging_common
+	import upstream staging-api:8080
+}
