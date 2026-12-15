@@ -197,6 +197,16 @@ internal sealed class ListingQueries(
             return null;
         }
 
+        // Chế độ chỉ shop: người bán là Tủ Xinh → nút Gọi/Zalo dùng số của shop (Cấu hình), không dùng số tài khoản đã đăng tin.
+        var result = new ContactInfo(contact.Phone, contact.ZaloUrl);
+        if (await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct) == PostingModes.Staff
+            && ShopZalo.Contact(
+                await settings.GetAsync(SettingKeys.ShopPhone, string.Empty, ct),
+                await settings.GetAsync(SettingKeys.ShopZalo, string.Empty, ct)) is { } shop)
+        {
+            result = new ContactInfo(shop.Phone, shop.ZaloUrl);
+        }
+
         var key = $"contact:{seq}:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(visitorKey)))[..16]}";
         if (!memory.TryGetValue(key, out _))
         {
@@ -218,7 +228,7 @@ internal sealed class ListingQueries(
                 ct);
         }
 
-        return new ContactInfo(contact.Phone, contact.ZaloUrl);
+        return result;
     }
 
     /// <summary>

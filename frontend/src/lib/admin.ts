@@ -197,6 +197,8 @@ export type PlatformSettings = {
   postingMode: "everyone" | "staff";
   /** Zalo của shop: SĐT 10 số hoặc https://zalo.me/... — nút "Nhắn Zalo" trên trang ký gửi. Rỗng = ẩn nút. */
   shopZalo: string;
+  /** SĐT shop: nút Gọi trên mọi tin (chế độ chỉ shop). Rỗng = dùng Zalo của shop nếu là SĐT. */
+  shopPhone: string;
   watermark: boolean;
   adminMfaHours: number;
   legalTermsVersion?: string;

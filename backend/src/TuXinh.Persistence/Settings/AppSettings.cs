@@ -149,6 +149,12 @@ public static class SettingKeys
     /// Rỗng = không hiện nút. Xem <see cref="ShopZalo"/>.
     /// </summary>
     public const string ShopZalo = "shop.zalo";
+
+    /// <summary>
+    /// SĐT của shop (10 số). Chế độ chỉ shop: nút Gọi trên mọi tin dùng số này thay cho SĐT tài khoản đã đăng tin.
+    /// Rỗng = dùng Zalo của shop nếu đó là SĐT; cả hai rỗng thì vẫn dùng liên hệ của tài khoản đăng tin.
+    /// </summary>
+    public const string ShopPhone = "shop.phone";
 }
 
 /// <summary>Chuẩn hoá Zalo của shop: nhận SĐT Việt Nam 10 số (bỏ khoảng trắng, dấu chấm, gạch) hoặc link https://zalo.me/....</summary>
@@ -170,6 +176,27 @@ public static partial class ShopZalo
 
         var digits = Separators().Replace(value, string.Empty);
         return PhoneRegex().IsMatch(digits) ? digits : null;
+    }
+
+    /// <summary>SĐT 10 số (bỏ khoảng trắng, dấu chấm, gạch); chuỗi rỗng = chưa nhập; null = không hợp lệ.</summary>
+    public static string? NormalizePhone(string? input)
+    {
+        var digits = Separators().Replace(input?.Trim() ?? string.Empty, string.Empty);
+        return digits.Length == 0 ? string.Empty : PhoneRegex().IsMatch(digits) ? digits : null;
+    }
+
+    /// <summary>
+    /// Liên hệ của shop cho nút Gọi/Zalo trên trang tin: (SĐT, link Zalo). SĐT: shop.phone, trống thì lấy shop.zalo nếu đó là SĐT.
+    /// Trả null khi chưa cấu hình gì.
+    /// </summary>
+    public static (string? Phone, string? ZaloUrl)? Contact(string? storedPhone, string? storedZalo)
+    {
+        var zalo = Normalize(storedZalo);
+        var phone = NormalizePhone(storedPhone) is { Length: > 0 } p ? p
+            : zalo is { Length: > 0 } z && !z.StartsWith("https://", StringComparison.Ordinal) ? z
+            : null;
+        var zaloUrl = ToUrl(storedZalo);
+        return phone is null && zaloUrl is null ? null : (phone, zaloUrl);
     }
 
     /// <summary>Link mở Zalo cho trình duyệt, null nếu chưa cấu hình / không hợp lệ.</summary>
@@ -256,6 +283,7 @@ internal sealed class PlatformSeeder(TimeProvider clock) : IDataSeeder
                 """,
             [SettingKeys.AdminMfaHours] = "12",
             [SettingKeys.ShopZalo] = "\"\"",
+            [SettingKeys.ShopPhone] = "\"\"",
         };
 
         var existing = await db.Set<AppSetting>().Select(s => s.Key).ToListAsync(ct);

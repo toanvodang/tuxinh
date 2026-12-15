@@ -128,7 +128,22 @@ export function SettingsAdmin() {
           </select>
         </div>
         <div className="form-row">
-          <label htmlFor="shopZalo">Zalo của shop (nút “Nhắn Zalo gửi ảnh đồ” ở trang Chính sách ký gửi)</label>
+          <label htmlFor="shopPhone">Số điện thoại shop (nút Gọi trên trang tin, chế độ chỉ shop)</label>
+          <input
+            id="shopPhone"
+            className="field"
+            type="tel"
+            inputMode="tel"
+            placeholder="0901234567"
+            value={s.shopPhone ?? ""}
+            maxLength={20}
+            onChange={(e) => set("shopPhone", e.target.value)}
+            aria-invalid={!!errors.shopPhone}
+          />
+          {errors.shopPhone ? <p className="field-error">{errors.shopPhone[0]}</p> : <p className="hint">Để trống thì dùng Zalo của shop nếu đó là số điện thoại.</p>}
+        </div>
+        <div className="form-row">
+          <label htmlFor="shopZalo">Zalo của shop (nút Zalo trên trang tin, nút “Liên hệ ký gửi” ở trang chủ và trang Chính sách ký gửi)</label>
           <input
             id="shopZalo"
             className="field"

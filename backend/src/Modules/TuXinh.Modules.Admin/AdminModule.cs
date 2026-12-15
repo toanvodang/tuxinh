@@ -77,7 +77,8 @@ public sealed record PlatformSettingsDto(
     string? LegalPrivacyVersion = null,
     string? CommitmentVersion = null,
     string? PostingMode = null,
-    string? ShopZalo = null);
+    string? ShopZalo = null,
+    string? ShopPhone = null);
 
 internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings settings, IAdminAuditLog audit)
 {
@@ -106,7 +107,8 @@ internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings sett
         await settings.GetAsync(SettingKeys.LegalPrivacyVersion, "1", ct),
         await settings.GetAsync(SettingKeys.ListingCommitmentVersion, "1", ct),
         await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct),
-        await settings.GetAsync(SettingKeys.ShopZalo, string.Empty, ct));
+        await settings.GetAsync(SettingKeys.ShopZalo, string.Empty, ct),
+        await settings.GetAsync(SettingKeys.ShopPhone, string.Empty, ct));
 
     public async Task<IResult> UpdateAsync(Guid actorId, PlatformSettingsDto body, CancellationToken ct)
     {
@@ -157,6 +159,12 @@ internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings sett
             errors["shopZalo"] = ["Zalo của shop: số điện thoại 10 số (vd 0901234567) hoặc link https://zalo.me/..."];
         }
 
+        var shopPhone = body.ShopPhone is null ? null : Persistence.Settings.ShopZalo.NormalizePhone(body.ShopPhone);
+        if (body.ShopPhone is not null && shopPhone is null)
+        {
+            errors["shopPhone"] = ["Số điện thoại shop: 10 số, vd 0901234567."];
+        }
+
         if (body.ModerationRules is { AbnormalPriceFactor: < 2 or > 100 })
         {
             errors["moderationRules.abnormalPriceFactor"] = ["Hệ số giá bất thường: từ 2 đến 100."];
@@ -203,6 +211,11 @@ internal sealed class PlatformSettingsService(AppDbContext db, IAppSettings sett
         if (shopZalo is not null)
         {
             changes.Add((SettingKeys.ShopZalo, shopZalo));
+        }
+
+        if (shopPhone is not null)
+        {
+            changes.Add((SettingKeys.ShopPhone, shopPhone));
         }
 
         var changed = 0;
