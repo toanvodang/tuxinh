@@ -195,6 +195,12 @@ internal sealed class ListingsModelContributor : IModelContributor
             b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<SiteVisitHourly>(b =>
+        {
+            b.ToTable("site_visits_hourly", Schema);
+            b.HasKey(x => x.HourStart);
+        });
+
         modelBuilder.Entity<SearchTermDaily>(b =>
         {
             b.ToTable("search_terms_daily", Schema);

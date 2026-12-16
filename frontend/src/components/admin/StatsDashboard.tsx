@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { adminFetch, errorText, type StatsReport, type StatsRow, type StatsUnit } from "@/lib/admin";
+import { adminFetch, errorText, type StatsReport, type StatsRow, type StatsUnit, type StatsVisitCell } from "@/lib/admin";
 import { downloadCsv } from "@/lib/csv";
 import { Message } from "./shared";
 
@@ -34,6 +34,9 @@ function todayVn(): string {
 
 /** Các cột của bảng theo kỳ — dùng chung cho bảng trên trang và file CSV. */
 const COLUMNS: { label: string; csv: string; value: (r: StatsRow) => number | null; format?: (v: number | null) => string; title?: string }[] = [
+  { label: "Lượt truy cập", csv: "luot_truy_cap", value: (r) => r.visits, title: "Số lần vào web (vắng quá 30 phút rồi quay lại tính lượt mới). Không tính bot, không tính trình duyệt đã mở trang quản trị" },
+  { label: "Người truy cập", csv: "nguoi_truy_cap", value: (r) => r.visitors, title: "Số trình duyệt khác nhau mỗi ngày, cộng các ngày trong kỳ" },
+  { label: "Người mới vào", csv: "nguoi_moi_vao", value: (r) => r.newVisitors, title: "Trình duyệt vào web lần đầu tiên" },
   { label: "Người dùng mới", csv: "nguoi_dung_moi", value: (r) => r.newUsers },
   { label: "Người bán hoạt động", csv: "nguoi_ban_hoat_dong", value: (r) => r.activeSellers, title: "Có tin được duyệt hoặc có làm mới tin trong kỳ" },
   { label: "Tin mới", csv: "tin_moi", value: (r) => r.newListings, title: "Số tin được duyệt (hiển thị lần đầu) trong kỳ" },
@@ -149,6 +152,8 @@ export function StatsDashboard() {
           </p>
 
           <div className="stat-grid">
+            <Kpi value={num(sum((r) => r.visits))} label="Lượt truy cập" hint={`${num(sum((r) => r.newVisitors))} người lần đầu vào web`} />
+            <Kpi value={peakLabel(report.visitsByHour)} label="Giờ đông khách nhất" hint="Theo lượt truy cập, giờ VN" />
             <Kpi value={num(sum((r) => r.newListings))} label="Tin mới" hint="Tin được duyệt trong khoảng" />
             <Kpi value={num(report.totals.activeSellers)} label="Người bán hoạt động" hint="Có đăng hoặc push tin" />
             <Kpi
@@ -196,6 +201,17 @@ export function StatsDashboard() {
             “Tin hiển thị” là ước tính (chưa lưu lịch sử trạng thái theo thời gian). “Quay lại ≤ 30 ngày” tính theo kỳ có tin đầu tiên; kỳ gần đây còn tăng
             vì chưa đủ 30 ngày.
           </p>
+
+          <VisitHeatmap
+            cells={report.visitsByHour}
+            onCsv={() =>
+              downloadCsv(
+                `truy-cap-theo-gio_${fileSuffix}.csv`,
+                ["thu", "gio", "luot_truy_cap"],
+                report.visitsByHour.map((c) => [WEEKDAYS[c.weekday - 1], c.hour, c.visits]),
+              )
+            }
+          />
 
           <div className="stats-grid-2">
             <TopTable
@@ -333,6 +349,82 @@ function TermTable({
             ))}
           </tbody>
         </table>
+      )}
+    </section>
+  );
+}
+
+const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+/** Khung giờ đông nhất (cộng mọi ngày trong khoảng), vd "20h–21h". */
+function peakLabel(cells: StatsVisitCell[]): string {
+  const byHour = new Array<number>(24).fill(0);
+  for (const c of cells) byHour[c.hour] += c.visits;
+  const max = Math.max(...byHour);
+  if (max === 0) return "—";
+  const h = byHour.indexOf(max);
+  return `${h}h–${h + 1}h`;
+}
+
+/** Bảng nhiệt lượt truy cập: hàng = thứ, cột = giờ (giờ VN). Ô càng đậm càng đông khách. */
+function VisitHeatmap({ cells, onCsv }: { cells: StatsVisitCell[]; onCsv: () => void }) {
+  const grid = WEEKDAYS.map(() => new Array<number>(24).fill(0));
+  for (const c of cells) grid[c.weekday - 1][c.hour] = c.visits;
+  const hourTotals = HOURS.map((h) => grid.reduce((a, row) => a + row[h], 0));
+  const max = Math.max(1, ...grid.flat());
+  const maxHour = Math.max(1, ...hourTotals);
+  const shade = (v: number, top: number) =>
+    v === 0 ? undefined : { background: `color-mix(in srgb, var(--brand) ${Math.round(12 + (v / top) * 78)}%, transparent)`, color: v / top > 0.55 ? "var(--on-brand)" : undefined };
+
+  return (
+    <section className="admin-card visit-heatmap">
+      <CardHead title="Khách vào web lúc nào" onCsv={onCsv} disabled={cells.length === 0} />
+      <p className="muted small">Lượt truy cập theo thứ và giờ (giờ Việt Nam), cộng cả khoảng đang xem. Ô càng đậm càng đông khách.</p>
+      {cells.length === 0 ? (
+        <p className="empty-note">Chưa có lượt truy cập nào trong khoảng này (chỉ đếm từ khi bật tính năng).</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="admin-table heatmap-table">
+            <thead>
+              <tr>
+                <th />
+                {HOURS.map((h) => (
+                  <th key={h} className="num">
+                    {h}
+                  </th>
+                ))}
+                <th className="num">Cộng</th>
+              </tr>
+            </thead>
+            <tbody>
+              {grid.map((row, d) => (
+                <tr key={WEEKDAYS[d]}>
+                  <th scope="row">{WEEKDAYS[d]}</th>
+                  {row.map((v, h) => (
+                    <td key={h} className="num" style={shade(v, max)} title={`${WEEKDAYS[d]} ${h}h–${h + 1}h: ${num(v)} lượt`}>
+                      {v > 0 ? num(v) : ""}
+                    </td>
+                  ))}
+                  <td className="num">
+                    <strong>{num(row.reduce((a, v) => a + v, 0))}</strong>
+                  </td>
+                </tr>
+              ))}
+              <tr>
+                <th scope="row">Cộng</th>
+                {hourTotals.map((v, h) => (
+                  <td key={h} className="num" style={shade(v, maxHour)}>
+                    <strong>{v > 0 ? num(v) : ""}</strong>
+                  </td>
+                ))}
+                <td className="num">
+                  <strong>{num(hourTotals.reduce((a, v) => a + v, 0))}</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

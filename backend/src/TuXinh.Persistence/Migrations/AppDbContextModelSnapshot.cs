@@ -19,7 +19,7 @@ namespace TuXinh.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "fuzzystrmatch");
@@ -1395,6 +1395,30 @@ namespace TuXinh.Persistence.Migrations
                         .HasName("pk_search_terms_daily");
 
                     b.ToTable("search_terms_daily", "listings");
+                });
+
+            modelBuilder.Entity("TuXinh.Modules.Listings.Domain.SiteVisitHourly", b =>
+                {
+                    b.Property<DateTimeOffset>("HourStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hour_start");
+
+                    b.Property<int>("NewVisitors")
+                        .HasColumnType("integer")
+                        .HasColumnName("new_visitors");
+
+                    b.Property<int>("Visitors")
+                        .HasColumnType("integer")
+                        .HasColumnName("visitors");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("integer")
+                        .HasColumnName("visits");
+
+                    b.HasKey("HourStart")
+                        .HasName("pk_site_visits_hourly");
+
+                    b.ToTable("site_visits_hourly", "listings");
                 });
 
             modelBuilder.Entity("TuXinh.Modules.Users.Domain.Notification", b =>

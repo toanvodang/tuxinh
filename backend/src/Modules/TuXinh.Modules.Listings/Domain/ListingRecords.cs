@@ -249,6 +249,24 @@ public sealed class ListingReport
 }
 
 /// <summary>
+/// Lượt truy cập web gom theo giờ (UTC, tròn giờ) — xem khách vào web lúc nào. Trình duyệt tự báo khi bắt đầu 1 lượt truy cập
+/// (lần đầu hoặc sau ≥ 30 phút không hoạt động). Không lưu IP, tài khoản hay cookie — chỉ đếm.
+/// </summary>
+public sealed class SiteVisitHourly
+{
+    public DateTimeOffset HourStart { get; set; }
+
+    /// <summary>Số lượt truy cập (phiên) bắt đầu trong giờ.</summary>
+    public int Visits { get; set; }
+
+    /// <summary>Số trình duyệt vào lần đầu trong ngày (giờ VN) — cộng theo ngày = số người truy cập trong ngày.</summary>
+    public int Visitors { get; set; }
+
+    /// <summary>... trong đó vào web lần đầu tiên (trình duyệt chưa từng vào).</summary>
+    public int NewVisitors { get; set; }
+}
+
+/// <summary>
 /// Từ khoá tìm kiếm gom theo ngày giờ VN (mục 7.5, 8): top từ khoá và từ khoá không ra kết quả.
 /// Không lưu ai tìm gì — chỉ đếm. Khoá gộp là dạng không dấu (TermKey); Term là cách gõ gần nhất để hiển thị.
 /// </summary>

@@ -146,6 +146,9 @@ Server test (staging) tự deploy khi push lên `main`: xem hướng dẫn cài 
   `post_listing`, `bump_listing`, `contact_seller` là "key event" trong GA4, và dimension tuỳ chỉnh `method`, `listing_status`.
 - Google Search Console: xác minh bằng bản ghi DNS (khuyên dùng) hoặc đặt `NEXT_PUBLIC_GSC_VERIFICATION`; khai báo `/sitemap.xml`.
 - Số liệu nghiệp vụ (tin mới, liên hệ, push, từ khoá...) không phụ thuộc GA: xem ở `/quan-tri/thong-ke`.
+- Lượt truy cập (khách vào web lúc nào) cũng không cần GA hay banner cookie: trình duyệt gửi `POST /events/visit` khi bắt đầu
+  1 lượt truy cập (lần đầu, hoặc vắng ≥ 30 phút), API cộng vào `listings.site_visits_hourly` theo giờ — không lưu IP/tài khoản.
+  Trang Thống kê hiện lượt truy cập / người truy cập mỗi kỳ và bảng nhiệt thứ × giờ. Không đếm bot tự khai User-Agent và trình duyệt đã từng mở `/quan-tri`.
 
 Production: chạy chung VPS với staging (Docker Compose: web + api + PostgreSQL, một Caddy dùng chung lo HTTPS), deploy tay bằng
 workflow **Deploy production**, backup PostgreSQL hằng ngày lên R2 (bắt buộc vì DB nằm chung máy). Cài đặt: xem [deploy/README.md](deploy/README.md#production).

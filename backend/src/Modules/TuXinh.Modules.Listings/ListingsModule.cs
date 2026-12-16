@@ -47,6 +47,7 @@ public sealed class ListingsModule : IModule
         services.AddScoped<IDomainEventHandler<ListingPriceDropped>, EngagementEventHandlers>();
         services.AddScoped<ExpiryReminderJob>();
         services.AddScoped<SearchTermRecorder>();
+        services.AddScoped<SiteVisitRecorder>();
         services.AddScoped<StatsService>();
         services.AddScoped<ListingSearchRunner>();
         services.AddScoped<SearchSuggestService>();
@@ -169,6 +170,21 @@ public sealed class ListingsModule : IModule
             .WithTags("Listings")
             .WithName("RecordSearch")
             .WithSummary("Đếm 1 lượt tìm kiếm (từ khoá, có ra tin không). Không lưu người tìm.")
+            .RequireRateLimiting(RateLimitPolicies.Events);
+
+        // Lượt truy cập theo giờ (dashboard thống kê): trình duyệt báo khi bắt đầu 1 lượt truy cập.
+        api.MapPost("/events/visit", async (VisitEventRequest body, HttpContext http, SiteVisitRecorder recorder, CancellationToken ct) =>
+            {
+                if (!SiteVisitRecorder.IsBot(http.Request.Headers.UserAgent))
+                {
+                    await recorder.RecordAsync(body, ct);
+                }
+
+                return TypedResults.NoContent();
+            })
+            .WithTags("Listings")
+            .WithName("RecordVisit")
+            .WithSummary("Đếm 1 lượt truy cập web (gom theo giờ). Không lưu người truy cập.")
             .RequireRateLimiting(RateLimitPolicies.Events);
 
         // Tin đã lưu (mục 6.5).

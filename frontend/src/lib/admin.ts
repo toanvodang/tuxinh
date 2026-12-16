@@ -365,7 +365,13 @@ export type StatsRow = {
   firstTimeSellers: number;
   returningSellers: number;
   sellersStillOpen: number;
+  visits: number;
+  visitors: number;
+  newVisitors: number;
 };
+
+/** Lượt truy cập theo thứ (1 = thứ Hai … 7 = Chủ nhật) và giờ VN (0–23). Ô không có lượt nào thì không có trong mảng. */
+export type StatsVisitCell = { weekday: number; hour: number; visits: number };
 
 export type StatsTopItem = { key: string; name: string; newListings: number; views: number; contacts: number };
 export type StatsTerm = { term: string; searches: number; zeroResults: number };
@@ -382,4 +388,5 @@ export type StatsReport = {
   topProvinces: StatsTopItem[];
   topTerms: StatsTerm[];
   zeroResultTerms: StatsTerm[];
+  visitsByHour: StatsVisitCell[];
 };

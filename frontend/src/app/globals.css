@@ -3795,6 +3795,29 @@ a.notif-item:hover {
   }
 }
 
+.visit-heatmap {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.visit-heatmap p {
+  margin: 0;
+}
+
+.heatmap-table th,
+.heatmap-table td {
+  padding: 6px 4px;
+  min-width: 30px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.heatmap-table tbody th {
+  text-align: left;
+  white-space: nowrap;
+}
+
 /* ---------------------------------------------------------------- Banner đồng ý cookie (mục 8) */
 
 .cookie-banner {

@@ -105,6 +105,41 @@ internal sealed class SearchTermRecorder(AppDbContext db, IMemoryCache memory, T
     }
 }
 
+/// <summary>Trình duyệt báo bắt đầu 1 lượt truy cập: có phải lần đầu trong ngày (giờ VN) / lần đầu từ trước tới nay không.</summary>
+public sealed record VisitEventRequest(bool FirstToday, bool FirstEver);
+
+/// <summary>
+/// Đếm lượt truy cập theo giờ để xem khách vào web lúc nào (dashboard thống kê). Trang được cache (CDN/ISR) nên API không thấy
+/// hết lượt vào — trình duyệt tự gửi beacon khi bắt đầu lượt truy cập. Bỏ qua bot tự khai trong User-Agent. Không lưu ai vào.
+/// </summary>
+internal sealed class SiteVisitRecorder(AppDbContext db, TimeProvider clock)
+{
+    // Bot chạy JS (Googlebot, công cụ đo tốc độ) tự khai trong User-Agent. Trình duyệt trong app Zalo/Facebook là người thật — không chặn.
+    private static readonly string[] BotMarkers = ["bot", "crawl", "spider", "slurp", "headless", "lighthouse", "pagespeed"];
+
+    public static bool IsBot(string? userAgent) =>
+        string.IsNullOrWhiteSpace(userAgent) || BotMarkers.Any(m => userAgent.Contains(m, StringComparison.OrdinalIgnoreCase));
+
+    public async Task RecordAsync(VisitEventRequest body, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var hour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
+        var visitor = body.FirstToday || body.FirstEver ? 1 : 0;
+        var fresh = body.FirstEver ? 1 : 0;
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO listings.site_visits_hourly (hour_start, visits, visitors, new_visitors)
+            VALUES (@hour, 1, @visitor, @fresh)
+            ON CONFLICT (hour_start) DO UPDATE SET
+                visits = site_visits_hourly.visits + 1,
+                visitors = site_visits_hourly.visitors + EXCLUDED.visitors,
+                new_visitors = site_visits_hourly.new_visitors + EXCLUDED.new_visitors
+            """,
+            [new NpgsqlParameter("hour", hour), new NpgsqlParameter("visitor", visitor), new NpgsqlParameter("fresh", fresh)],
+            ct);
+    }
+}
+
 public static class StatsUnits
 {
     public const string Day = "day";
@@ -141,7 +176,19 @@ public sealed class StatsRow
 
     /// <summary>... trong đó chưa đủ 30 ngày để kết luận (tỷ lệ còn tăng).</summary>
     public int SellersStillOpen { get; set; }
+
+    /// <summary>Lượt truy cập web (phiên) bắt đầu trong kỳ.</summary>
+    public int Visits { get; set; }
+
+    /// <summary>Người truy cập: cộng số trình duyệt khác nhau của từng ngày (kỳ tuần/tháng: 1 người vào 3 ngày tính 3).</summary>
+    public int Visitors { get; set; }
+
+    /// <summary>Trình duyệt vào web lần đầu tiên trong kỳ.</summary>
+    public int NewVisitors { get; set; }
 }
+
+/// <summary>Lượt truy cập theo thứ (1 = thứ Hai … 7 = Chủ nhật) và giờ (0–23) giờ VN, cộng cả khoảng đang xem.</summary>
+public sealed record StatsVisitCell(int Weekday, int Hour, int Visits);
 
 public sealed record StatsTotals(int ActiveSellers, int BumpSellers, int VisibleListings);
 
@@ -160,7 +207,8 @@ public sealed record StatsReport(
     IReadOnlyList<StatsTopItem> TopCategories,
     IReadOnlyList<StatsTopItem> TopProvinces,
     IReadOnlyList<StatsTerm> TopTerms,
-    IReadOnlyList<StatsTerm> ZeroResultTerms);
+    IReadOnlyList<StatsTerm> ZeroResultTerms,
+    IReadOnlyList<StatsVisitCell> VisitsByHour);
 
 /// <summary>
 /// Dashboard thống kê (mục 7.5 + bảng chỉ số mục 8). Mọi kỳ tính theo giờ Việt Nam; tuần bắt đầu thứ Hai.
@@ -259,6 +307,19 @@ internal sealed class StatsService(AppDbContext db, ICatalogReader catalog, IUse
             new NpgsqlParameter("from", from), new NpgsqlParameter("to", toExclusive))
             .ToListAsync(ct);
 
+        var visitCells = await db.Database.SqlQueryRaw<VisitCellRaw>(
+            """
+            SELECT extract(isodow FROM hour_start AT TIME ZONE @tz)::int AS weekday,
+                   extract(hour FROM hour_start AT TIME ZONE @tz)::int AS hour,
+                   sum(visits)::int AS visits
+            FROM listings.site_visits_hourly
+            WHERE hour_start >= @from::timestamp AT TIME ZONE @tz AND hour_start < @to::timestamp AT TIME ZONE @tz
+            GROUP BY 1, 2
+            ORDER BY 1, 2
+            """,
+            new NpgsqlParameter("from", from), new NpgsqlParameter("to", toExclusive), new NpgsqlParameter("tz", Tz))
+            .ToListAsync(ct);
+
         return new StatsReport(
             unit,
             from,
@@ -272,7 +333,8 @@ internal sealed class StatsService(AppDbContext db, ICatalogReader catalog, IUse
             terms.OrderByDescending(t => t.Searches).ThenBy(t => t.Term, StringComparer.Ordinal).Take(20)
                 .Select(t => new StatsTerm(t.Term, t.Searches, t.ZeroResults)).ToList(),
             terms.Where(t => t.ZeroResults > 0).OrderByDescending(t => t.ZeroResults).ThenBy(t => t.Term, StringComparer.Ordinal).Take(20)
-                .Select(t => new StatsTerm(t.Term, t.Searches, t.ZeroResults)).ToList());
+                .Select(t => new StatsTerm(t.Term, t.Searches, t.ZeroResults)).ToList(),
+            visitCells.Select(c => new StatsVisitCell(c.Weekday, c.Hour, c.Visits)).ToList());
     }
 
     /// <summary>Top 10 theo tin mới trong kỳ, rồi lượt liên hệ. <paramref name="column"/> chỉ nhận tên cột cố định trong code.</summary>
@@ -377,6 +439,12 @@ internal sealed class StatsService(AppDbContext db, ICatalogReader catalog, IUse
             FROM first_pub f, r
             WHERE f.first_at >= r.lo AND f.first_at < r.hi
             GROUP BY 1
+        ), visit AS (
+            SELECT {string.Format(CultureInfo.InvariantCulture, Bucket, "v.hour_start")} AS period,
+                   sum(v.visits) AS visits, sum(v.visitors) AS visitors, sum(v.new_visitors) AS new_visitors
+            FROM listings.site_visits_hourly v, r
+            WHERE v.hour_start >= r.lo AND v.hour_start < r.hi
+            GROUP BY 1
         ), vis AS (
             SELECT b.period, count(l.id) AS n
             FROM b
@@ -404,7 +472,10 @@ internal sealed class StatsService(AppDbContext db, ICatalogReader catalog, IUse
                coalesce(vis.n, 0)::int AS visible_listings,
                coalesce(cohort.n, 0)::int AS first_time_sellers,
                coalesce(cohort.returned, 0)::int AS returning_sellers,
-               coalesce(cohort.still_open, 0)::int AS sellers_still_open
+               coalesce(cohort.still_open, 0)::int AS sellers_still_open,
+               coalesce(visit.visits, 0)::int AS visits,
+               coalesce(visit.visitors, 0)::int AS visitors,
+               coalesce(visit.new_visitors, 0)::int AS new_visitors
         FROM b
         LEFT JOIN pub_n USING (period)
         LEFT JOIN bump_n USING (period)
@@ -413,6 +484,7 @@ internal sealed class StatsService(AppDbContext db, ICatalogReader catalog, IUse
         LEFT JOIN rep USING (period)
         LEFT JOIN cohort USING (period)
         LEFT JOIN vis USING (period)
+        LEFT JOIN visit USING (period)
         ORDER BY b.period
         """;
 
@@ -450,6 +522,13 @@ internal sealed class StatsService(AppDbContext db, ICatalogReader catalog, IUse
         public int NewListings { get; set; }
         public int Views { get; set; }
         public int Contacts { get; set; }
+    }
+
+    private sealed class VisitCellRaw
+    {
+        public int Weekday { get; set; }
+        public int Hour { get; set; }
+        public int Visits { get; set; }
     }
 
     private sealed class TermRaw

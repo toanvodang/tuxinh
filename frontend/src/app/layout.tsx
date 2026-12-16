@@ -5,6 +5,7 @@ import { CookieConsent } from "@/components/CookieConsent";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { themeInitScript } from "@/components/theme";
+import { VisitTracker } from "@/components/VisitTracker";
 import { api } from "@/lib/api";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -70,6 +71,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <Footer />
         <BottomNav postingOpen={site?.postingOpen ?? false} />
         <CookieConsent />
+        <VisitTracker />
       </body>
     </html>
   );
