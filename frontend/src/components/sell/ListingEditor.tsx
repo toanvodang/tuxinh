@@ -12,6 +12,7 @@ import { listingPath } from "@/lib/site";
 import type { AttributeDto, CategoryDetail, CategoryTreeNode, DuplicateInfo, EditableListing, Province, SubmitResult, UploadedImage, Ward } from "@/lib/types";
 import { loginUrl } from "@/lib/loginReason";
 import { ProvinceCombobox } from "../ProvinceCombobox";
+import { WardCombobox } from "../WardCombobox";
 import { captchaEnabled, TurnstileWidget } from "./TurnstileWidget";
 
 const MAX_IMAGES = 10;
@@ -661,23 +662,16 @@ export function ListingEditor({ tree, provinces, editSeq, postingOpen }: { tree:
             </div>
             <div className="form-row">
               <label htmlFor="ward">Phường/xã</label>
-              <div className="select-wrap">
-                <select
-                  id="ward"
-                  className="field"
-                  value={fields.wardCode}
-                  disabled={!fields.provinceCode}
-                  onChange={(e) => update({ wardCode: e.target.value })}
-                  aria-invalid={field("wardCode") ? true : undefined}
-                >
-                  <option value="">{fields.provinceCode ? "Chọn phường/xã" : "Chọn tỉnh/thành trước"}</option>
-                  {provinceWards.map((w) => (
-                    <option key={w.code} value={w.code}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <WardCombobox
+                key={`w-${fields.provinceCode}-${provinceWards.length}`}
+                id="ward"
+                wards={provinceWards}
+                value={fields.wardCode}
+                onChange={(code) => update({ wardCode: code })}
+                disabled={!fields.provinceCode}
+                placeholder={fields.provinceCode ? "Gõ tên phường/xã để tìm" : "Chọn tỉnh/thành trước"}
+                invalid={!!field("wardCode")}
+              />
               <p className="hint">Tin chỉ hiện phường/xã, không bao giờ hiện địa chỉ cụ thể của bạn.</p>
               {field("wardCode") && <p className="field-error">{field("wardCode")}</p>}
             </div>
