@@ -26,11 +26,12 @@ services:
     image: ghcr.io/${GHCR_OWNER}/tuxinh-api:${IMAGE_TAG:-staging}
     restart: unless-stopped
     environment:
-      # Môi trường Staging: cấu hình bảo mật như production (HSTS, không có trang tài liệu API), nhưng có dữ liệu mẫu.
+      # Môi trường Staging: cấu hình bảo mật như production (HSTS, không có trang tài liệu API).
       ASPNETCORE_ENVIRONMENT: Staging
       ConnectionStrings__Main: Host=db;Port=5432;Database=tuxinh;Username=tuxinh;Password=${POSTGRES_PASSWORD}
       Database__MigrateOnStartup: "true"
-      Database__SeedDemoData: "true"
+      # 19/12/2026: tắt dữ liệu mẫu (shop đăng hàng thật). 6 người bán mẫu @example.com đã khoá trong trang quản trị.
+      Database__SeedDemoData: "false"
       Storage__PublicBaseUrl: ${IMAGE_BASE_URL:-}
       # Kho ảnh Cloudflare R2 (API S3). Bucket tạo bằng tay trên Cloudflare, gắn tên miền IMAGE_BASE_URL.
       Storage__ServiceUrl: ${R2_ENDPOINT:-}

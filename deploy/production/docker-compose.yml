@@ -31,9 +31,9 @@ services:
       # Không có dữ liệu mẫu (API từ chối khởi động nếu bật ở Production).
       Database__SeedDemoData: "false"
       Storage__PublicBaseUrl: ${IMAGE_BASE_URL:-}
-      # Kho ảnh Cloudflare R2: bucket RIÊNG cho trang thật, không dùng chung với staging.
+      # Kho ảnh Cloudflare R2. 20/12/2026: dùng chung bucket tuxinh-images với staging để giữ ảnh tin đã đăng.
       Storage__ServiceUrl: ${R2_ENDPOINT:-}
-      Storage__Bucket: ${R2_BUCKET:-tuxinh-images-prod}
+      Storage__Bucket: ${R2_BUCKET:-tuxinh-images}
       Storage__AccessKey: ${R2_ACCESS_KEY_ID:-}
       Storage__SecretKey: ${R2_SECRET_ACCESS_KEY:-}
       Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-}

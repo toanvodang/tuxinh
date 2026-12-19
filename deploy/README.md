@@ -78,6 +78,8 @@ Xong thì push lên `main` hoặc vào tab **Actions → Deploy staging → Run 
 
 ## Production
 
+> Lần lên tuxinh.vn đầu tiên (20/12/2026, giữ sản phẩm đã đăng trên staging): làm theo [CHUYEN-TUXINH-VN.md](CHUYEN-TUXINH-VN.md). Production dùng chung bucket ảnh `tuxinh-images` với staging.
+
 ### Cài lần đầu (server staging đã chạy sẵn)
 
 **1. Kiểm tra RAM.** Hai môi trường = 2 database + 2 API + 2 web. `free -h` trên server: nên có ≥ 4 GB RAM (cộng swap 2 GB do `server-setup.sh` tạo).
