@@ -3678,12 +3678,6 @@ fieldset.form-stack {
   }
 }
 
-.page-versions {
-  margin-top: 40px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
-
 /* ---------------------------------------------------------------- Yêu thích, theo dõi, thông báo (mốc 6) */
 
 .card-fav.is-saved,

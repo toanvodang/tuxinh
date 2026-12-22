@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ConsignGuide } from "@/components/ConsignGuide";
+import { ConsignGuide, type ZaloGuideKind } from "@/components/ConsignGuide";
 import { RichText } from "@/components/RichText";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { CONSIGN_PATH } from "@/lib/site";
+import { CONSIGN_PATH, SUPPORT_PATH } from "@/lib/site";
 import { stripTitle } from "@/lib/text";
 
 // Trang thuộc mốc sau: đặt sẵn để link trong giao diện không bị 404; không cho index.
@@ -47,10 +47,10 @@ export default async function StaticPage({ params }: PageProps<"/[page]">) {
 
   const page = await api.page(slug);
   if (!page) notFound();
-  const versions = page.legalDocument ? ((await api.pageVersions(slug)) ?? []) : [];
-  // Trang ký gửi: nút Zalo của shop ở đầu trang (nội dung CMS chỉ là chữ, không gắn được nút).
-  const consign = `/${slug}` === CONSIGN_PATH;
-  const zaloUrl = consign ? ((await api.site())?.shopZaloUrl ?? null) : null;
+  // Trang ký gửi, trang hỗ trợ: nút Zalo của shop ở đầu trang (nội dung CMS chỉ là chữ, không gắn được nút).
+  const zaloKind: ZaloGuideKind | null =
+    `/${slug}` === CONSIGN_PATH ? "consign" : `/${slug}` === SUPPORT_PATH ? "support" : null;
+  const zaloUrl = zaloKind ? ((await api.site())?.shopZaloUrl ?? null) : null;
 
   return (
     <article className="container prose page-body">
@@ -58,26 +58,8 @@ export default async function StaticPage({ params }: PageProps<"/[page]">) {
       <p className="muted small">
         {page.legalDocument ? `Phiên bản ${page.version} · ` : ""}Cập nhật {formatDate(page.publishedAt)}
       </p>
-      {consign && <ConsignGuide zaloUrl={zaloUrl} />}
+      {zaloKind && <ConsignGuide zaloUrl={zaloUrl} kind={zaloKind} />}
       <RichText text={stripTitle(page.body, page.title)} />
-      {versions.length > 1 && (
-        <section className="page-versions">
-          <h2>Các phiên bản trước</h2>
-          <ul>
-            {versions
-              .filter((v) => v.version !== page.version)
-              .map((v) => (
-                <li key={v.version}>
-                  <Link href={`/${slug}/phien-ban/${v.version}`} rel="nofollow">
-                    Phiên bản {v.version}
-                  </Link>{" "}
-                  — {formatDate(v.publishedAt)}
-                  {v.changeNote ? ` · ${v.changeNote}` : ""}
-                </li>
-              ))}
-          </ul>
-        </section>
-      )}
     </article>
   );
 }

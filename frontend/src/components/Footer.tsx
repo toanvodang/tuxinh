@@ -7,9 +7,11 @@ import { ThemeToggle } from "./ThemeToggle";
 // Link mặc định khi API chưa chạy / lỗi (menu do biên tập sửa trong trang quản trị, mục 7.2).
 const DEFAULT_LINKS = [
   { label: "Điều khoản sử dụng", url: "/dieu-khoan" },
-  { label: "Chính sách bảo mật", url: "/chinh-sach-bao-mat" },
   { label: "Hỗ trợ", url: "/ho-tro" },
 ];
+
+// Ẩn khỏi footer dù menu trong CMS còn link. Trang vẫn mở được (form đăng ký, thông báo cookie vẫn dẫn tới).
+const HIDDEN_LINKS = new Set(["/chinh-sach-bao-mat"]);
 
 /** 0901234567 → 0901 234 567 cho dễ đọc. */
 function formatPhone(phone: string) {
@@ -19,7 +21,9 @@ function formatPhone(phone: string) {
 export async function Footer() {
   const site = await api.site();
   // Quy chế hoạt động chỉ dành cho sàn (mọi người đăng tin); shop tự bán thì ẩn dù menu trong CMS còn link.
-  const links = (site?.footerMenu.length ? site.footerMenu : DEFAULT_LINKS).filter((l) => site?.postingOpen || l.url !== "/quy-che");
+  const links = (site?.footerMenu.length ? site.footerMenu : DEFAULT_LINKS).filter(
+    (l) => !HIDDEN_LINKS.has(l.url) && (site?.postingOpen || l.url !== "/quy-che"),
+  );
   const phone = site?.shopPhone ?? null;
   const zalo = site?.shopZaloUrl ?? null;
   const address = site?.shopAddress ?? null;

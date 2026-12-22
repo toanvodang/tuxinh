@@ -8,6 +8,8 @@ export const MARKETPLACE_DESCRIPTION =
 
 /** Trang chính sách ký gửi (trang CMS, slug chinh-sach-ky-gui). */
 export const CONSIGN_PATH = "/chinh-sach-ky-gui";
+/** Trang hỗ trợ (trang CMS, slug ho-tro). */
+export const SUPPORT_PATH = "/ho-tro";
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 
