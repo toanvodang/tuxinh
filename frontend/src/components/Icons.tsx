@@ -149,6 +149,29 @@ export const MapPinIcon = (p: IconProps) => (
     <circle cx="12" cy="10" r="2.3" />
   </svg>
 );
+export const ClockIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </svg>
+);
+export const FacebookIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M14.5 8H16.5V4.5H14A4 4 0 0 0 10 8.5V11H7.5v3.5H10v6h3.5v-6H16l.5-3.5h-3V9a1 1 0 0 1 1-1Z" />
+  </svg>
+);
+export const TiktokIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M14 3.5v11a3.5 3.5 0 1 1-3.5-3.5" />
+    <path d="M14 3.5c.4 2.7 2.2 4.5 5 4.7" />
+  </svg>
+);
+export const ZaloIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M12 4c4.7 0 8.5 3.1 8.5 7s-3.8 7-8.5 7c-1 0-2-.15-2.9-.42L5 19.5l1.1-3.3C4.5 14.9 3.5 13 3.5 11c0-3.9 3.8-7 8.5-7Z" />
+    <path d="M9.5 8.8h5l-5 4.4h5" />
+  </svg>
+);
 export const FilterIcon = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M4 6h16M7 12h10M10 18h4" />

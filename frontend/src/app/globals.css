@@ -2068,41 +2068,98 @@ html.sheet-open {
 }
 
 .footer-contact h2 {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-size: 1.125rem;
 }
 
 .footer-contact ul {
-  display: grid;
-  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.footer-contact li {
+.footer-contact-list {
+  display: grid;
+  gap: 6px;
+}
+
+.footer-contact-list li {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 12px;
+  align-items: flex-start;
+  gap: 12px;
 }
 
-.footer-contact li a {
+/* Icon tròn thay cho chữ nhãn. */
+.footer-contact-icon {
+  flex: none;
   display: inline-flex;
-  min-height: 44px;
   align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--brand);
 }
 
+.footer-contact-list a,
 .footer-contact-value {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
+  color: var(--text);
+  line-height: 1.45;
+  text-decoration: none;
 }
 
-.footer-contact-label {
-  min-width: 84px;
-  color: var(--text-muted);
+.footer-contact-list a:hover {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer-contact-phone {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.footer-contact .footer-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.footer-social-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
   font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.footer-social-btn svg {
+  color: var(--brand);
+}
+
+.footer-social-btn:hover {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+.footer-social-btn:hover svg {
+  color: inherit;
 }
 
 .footer-map {

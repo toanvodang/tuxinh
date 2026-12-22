@@ -2,6 +2,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { SITE_NAME } from "@/lib/site";
 import { CookieSettingsLink } from "./CookieConsent";
+import { ClockIcon, FacebookIcon, MapPinIcon, PhoneIcon, TiktokIcon, ZaloIcon } from "./Icons";
 import { ThemeToggle } from "./ThemeToggle";
 
 // Link mặc định khi API chưa chạy / lỗi (menu do biên tập sửa trong trang quản trị, mục 7.2).
@@ -40,65 +41,87 @@ export async function Footer() {
         biz.taxCode && `MST: ${biz.taxCode}`,
       ].filter((x): x is string => !!x)
     : [];
-  const mapQuery = address ? encodeURIComponent(address) : null;
+  // Tìm "Tủ Xinh, <địa chỉ>" để Google ra đúng địa điểm shop đã tạo trên Maps (ghim có tên shop),
+  // thay vì chỉ ghim một địa chỉ trống. Đã thử: cách này ra cùng địa điểm với link cid của shop.
+  const mapQuery = address ? encodeURIComponent(`${SITE_NAME}, ${address}`) : null;
   return (
     <footer className="site-footer">
       {(phone || zalo || address || hours || facebook || tiktok) && (
         <section className="container footer-contact" aria-labelledby="footer-contact-title">
           <div className="footer-contact-info">
             <h2 id="footer-contact-title">Liên hệ</h2>
-            <ul>
-              {phone && (
-                <li>
-                  <span className="footer-contact-label">Điện thoại</span>
-                  <a href={`tel:${phone}`}>{formatPhone(phone)}</a>
-                </li>
-              )}
-              {zalo && (
-                <li>
-                  <span className="footer-contact-label">Zalo</span>
-                  <a href={zalo} target="_blank" rel="noopener noreferrer">
-                    Nhắn Zalo cho shop
-                  </a>
-                </li>
-              )}
-              {address && (
-                <li>
-                  <span className="footer-contact-label">Địa chỉ</span>
-                  <a href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noopener noreferrer">
-                    {address}
-                  </a>
-                </li>
-              )}
-              {facebook && (
-                <li>
-                  <span className="footer-contact-label">Facebook</span>
-                  <a href={facebook} target="_blank" rel="noopener noreferrer">
-                    Trang Facebook của shop
-                  </a>
-                </li>
-              )}
-              {tiktok && (
-                <li>
-                  <span className="footer-contact-label">TikTok</span>
-                  <a href={tiktok} target="_blank" rel="noopener noreferrer">
-                    {tiktok.match(/\/(@[^/?#]+)/)?.[1] ?? "Kênh TikTok của shop"}
-                  </a>
-                </li>
-              )}
-              {hours && (
-                <li>
-                  <span className="footer-contact-label">Giờ mở cửa</span>
-                  <span className="footer-contact-value">{hours}</span>
-                </li>
-              )}
-            </ul>
+            {/* Icon thay cho chữ nhãn; nhãn vẫn còn trong sr-only cho trình đọc màn hình. */}
+            {(phone || address || hours) && (
+              <ul className="footer-contact-list">
+                {phone && (
+                  <li>
+                    <span className="footer-contact-icon">
+                      <PhoneIcon size={18} />
+                    </span>
+                    <a href={`tel:${phone}`} className="footer-contact-phone">
+                      <span className="sr-only">Điện thoại: </span>
+                      {formatPhone(phone)}
+                    </a>
+                  </li>
+                )}
+                {address && (
+                  <li>
+                    <span className="footer-contact-icon">
+                      <MapPinIcon size={18} />
+                    </span>
+                    <a href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noopener noreferrer">
+                      <span className="sr-only">Địa chỉ: </span>
+                      {address}
+                    </a>
+                  </li>
+                )}
+                {hours && (
+                  <li>
+                    <span className="footer-contact-icon">
+                      <ClockIcon size={18} />
+                    </span>
+                    <span className="footer-contact-value">
+                      <span className="sr-only">Giờ mở cửa: </span>
+                      {hours}
+                    </span>
+                  </li>
+                )}
+              </ul>
+            )}
+            {(zalo || facebook || tiktok) && (
+              <ul className="footer-social" aria-label="Kênh liên hệ khác">
+                {zalo && (
+                  <li>
+                    <a href={zalo} target="_blank" rel="noopener noreferrer" className="footer-social-btn">
+                      <ZaloIcon size={18} />
+                      Zalo
+                    </a>
+                  </li>
+                )}
+                {facebook && (
+                  <li>
+                    <a href={facebook} target="_blank" rel="noopener noreferrer" className="footer-social-btn">
+                      <FacebookIcon size={18} />
+                      Facebook
+                    </a>
+                  </li>
+                )}
+                {tiktok && (
+                  <li>
+                    <a href={tiktok} target="_blank" rel="noopener noreferrer" className="footer-social-btn">
+                      <TiktokIcon size={18} />
+                      {tiktok.match(/\/(@[^/?#]+)/)?.[1] ?? "TikTok"}
+                    </a>
+                  </li>
+                )}
+              </ul>
+            )}
           </div>
           {mapQuery && (
             <iframe
               className="footer-map"
               title={`Bản đồ: ${address}`}
-              src={`https://www.google.com/maps?q=${mapQuery}&output=embed`}
+              src={`https://www.google.com/maps?q=${mapQuery}&z=16&hl=vi&output=embed`}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
             />
