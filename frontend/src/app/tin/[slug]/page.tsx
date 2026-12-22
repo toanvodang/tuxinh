@@ -60,6 +60,8 @@ const SHOP_RETURN_POLICY = {
   merchantReturnDays: 3,
   returnMethod: "https://schema.org/ReturnByMail",
   refundType: "https://schema.org/FullRefund",
+  // Mặc định khách tự gửi trả và chịu phí; riêng hàng khác mô tả thì shop chịu (itemDefectReturnFees ghi đè).
+  returnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
   itemDefectReturnFees: "https://schema.org/FreeReturn",
   customerRemorseReturnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
 };
