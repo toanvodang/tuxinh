@@ -7,7 +7,7 @@ import { Header } from "@/components/Header";
 import { themeInitScript } from "@/components/theme";
 import { VisitTracker } from "@/components/VisitTracker";
 import { api } from "@/lib/api";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
+import { pageOpenGraph, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // Font tự host lúc build (next/font): không gọi Google Fonts lúc chạy, không nháy font, đủ dấu tiếng Việt.
@@ -27,18 +27,13 @@ const script = Dancing_Script({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE_NAME} – ${SITE_TAGLINE}`, template: `%s | ${SITE_NAME}` },
+  title: { default: SITE_TITLE, template: `%s | ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    locale: "vi_VN",
-    siteName: SITE_NAME,
-    title: `${SITE_NAME} – ${SITE_TAGLINE}`,
-    description: SITE_DESCRIPTION,
-    url: "/",
-  },
+  // Canonical "/" đặt ở trang chủ (app/page.tsx), không đặt ở đây: layout bọc mọi trang, trang nào quên khai báo
+  // sẽ bị nhận nhầm là bản sao của trang chủ.
+  openGraph: pageOpenGraph({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/" }),
+  twitter: { card: "summary_large_image" },
   formatDetection: { telephone: false },
   // Google Search Console (mục 8): xác minh bằng thẻ meta. Có thể xác minh bằng bản ghi DNS thay thế (khuyên dùng — phủ cả tên miền).
   ...(process.env.NEXT_PUBLIC_GSC_VERIFICATION ? { verification: { google: process.env.NEXT_PUBLIC_GSC_VERIFICATION } } : {}),

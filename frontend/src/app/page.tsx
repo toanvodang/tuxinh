@@ -1,12 +1,36 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ChatIcon, HangerIcon, ShieldIcon } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
 import { PostLink } from "@/components/PostLink";
 import { api } from "@/lib/api";
-import { categoryPath, CONSIGN_PATH, MARKETPLACE_DESCRIPTION, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
+import { categoryPath, CONSIGN_PATH, LOGO_PATH, MARKETPLACE_DESCRIPTION, OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
+import type { SiteContent } from "@/lib/types";
 
 // Trang chủ render từ server, làm mới nền mỗi 60 giây (mục 5.1: cache 30–60 giây).
 export const revalidate = 60;
+
+// Tiêu đề, mô tả, ảnh chia sẻ lấy mặc định từ layout.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+/** Thông tin shop cho Google (khung thông tin khi tìm "Tủ Xinh"): lấy từ phần Liên hệ trong cấu hình, trường trống thì bỏ. */
+function storeJsonLd(site: SiteContent | null) {
+  const sameAs = [site?.shopFacebook, site?.shopTiktok, site?.shopZaloUrl].filter((x): x is string => !!x);
+  return {
+    "@context": "https://schema.org",
+    "@type": "ClothingStore",
+    "@id": `${SITE_URL}/#store`,
+    name: SITE_NAME,
+    slogan: SITE_TAGLINE,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    logo: `${SITE_URL}${LOGO_PATH}`,
+    image: `${SITE_URL}${OG_IMAGE.url}`,
+    ...(site?.shopPhone ? { telephone: site.shopPhone } : {}),
+    ...(site?.shopAddress ? { address: { "@type": "PostalAddress", streetAddress: site.shopAddress, addressCountry: "VN" } } : {}),
+    ...(sameAs.length ? { sameAs } : {}),
+  };
+}
 
 export default async function HomePage() {
   const [feed, site] = await Promise.all([api.home(), api.site()]);
@@ -18,21 +42,25 @@ export default async function HomePage() {
   // Chế độ chỉ shop: nút "Liên hệ gửi đồ" mở thẳng Zalo của shop (cấu hình shop.zalo); chưa cấu hình thì trỏ trang chính sách.
   const consignZalo = postingOpen ? null : (site?.shopZaloUrl ?? null);
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: SITE_NAME,
-    url: SITE_URL,
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${SITE_URL}/tim-kiem?q={search_term_string}`,
-      "query-input": "required name=search_term_string",
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: SITE_NAME,
+      url: SITE_URL,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${SITE_URL}/tim-kiem?q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
     },
-  };
+    storeJsonLd(site),
+  ];
 
   return (
     <div className="container">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      {/* Thay "<" để chữ trong cấu hình (địa chỉ, link) không thể đóng thẻ <script>. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       <section className={`hero${postingOpen ? "" : " hero-with-consign"}`} aria-labelledby="hero-title">
         <div className="hero-body">

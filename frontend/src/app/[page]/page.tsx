@@ -5,7 +5,7 @@ import { ConsignGuide, type ZaloGuideKind } from "@/components/ConsignGuide";
 import { RichText } from "@/components/RichText";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { CONSIGN_PATH, SUPPORT_PATH } from "@/lib/site";
+import { CONSIGN_PATH, pageOpenGraph, SUPPORT_PATH } from "@/lib/site";
 import { stripTitle } from "@/lib/text";
 
 // Trang thuộc mốc sau: đặt sẵn để link trong giao diện không bị 404; không cho index.
@@ -27,7 +27,15 @@ export async function generateMetadata({ params }: PageProps<"/[page]">): Promis
   const slug = (await params).page;
   if (PLACEHOLDERS[slug]) return { title: PLACEHOLDERS[slug].title, robots: { index: false, follow: true } };
   const page = await api.page(slug);
-  return page ? { title: page.title, alternates: { canonical: `/${slug}` } } : {};
+  if (!page) return {};
+  // Mô tả: đoạn đầu nội dung trang (bỏ ký hiệu định dạng), để Google không phải tự cắt chữ bất kỳ.
+  const description = stripTitle(page.body, page.title).replace(/[#*_>`|]/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim().slice(0, 160) || undefined;
+  return {
+    title: page.title,
+    description,
+    alternates: { canonical: `/${slug}` },
+    openGraph: pageOpenGraph({ title: page.title, description, path: `/${slug}` }),
+  };
 }
 
 export default async function StaticPage({ params }: PageProps<"/[page]">) {

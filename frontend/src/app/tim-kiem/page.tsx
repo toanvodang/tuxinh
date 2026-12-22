@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ListingBrowser } from "@/components/ListingBrowser";
 import { first } from "@/lib/listingQuery";
+import { pageOpenGraph } from "@/lib/site";
 
 export async function generateMetadata({ searchParams }: PageProps<"/tim-kiem">): Promise<Metadata> {
   const q = first(await searchParams, "q");
@@ -9,6 +10,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/tim-kiem">)
     // Trang kết quả tìm kiếm không index (tránh hàng nghìn trang mỏng, trùng lặp); vẫn cho bot đi theo link vào tin.
     robots: { index: false, follow: true },
     alternates: { canonical: "/tim-kiem" },
+    openGraph: pageOpenGraph({ title: q ? `Tìm “${q}”` : "Tất cả tin", path: "/tim-kiem" }),
   };
 }
 

@@ -8,6 +8,7 @@ import { ReportButton } from "@/components/ReportButton";
 import { SellerActions } from "@/components/SellerActions";
 import { api } from "@/lib/api";
 import { formatMonthYear } from "@/lib/format";
+import { pageOpenGraph } from "@/lib/site";
 
 // Trang người bán /shop/{username} (mục 6.3): thông tin công khai + tin đang đăng. Không có SĐT/email.
 // ISR 60 giây như trang tin.
@@ -22,10 +23,13 @@ const getSeller = cache((username: string) => (/^[a-z0-9-]{1,40}$/.test(username
 export async function generateMetadata({ params }: PageProps<"/shop/[username]">): Promise<Metadata> {
   const seller = await getSeller((await params).username);
   if (!seller) return { title: "Không tìm thấy người bán", robots: { index: false } };
+  const title = `${seller.displayName} – tủ đồ pass`;
+  const description = seller.bio?.slice(0, 160) ?? `${seller.activeListings} món đang pass của ${seller.displayName}.`;
   return {
-    title: `${seller.displayName} – tủ đồ pass`,
-    description: seller.bio?.slice(0, 160) ?? `${seller.activeListings} món đang pass của ${seller.displayName}.`,
+    title,
+    description,
     alternates: { canonical: `/shop/${seller.username}` },
+    openGraph: pageOpenGraph({ title, description, path: `/shop/${seller.username}` }),
     // Shop chưa có tin nào là trang mỏng: không cho index.
     robots: { index: seller.activeListings > 0, follow: true },
   };

@@ -13,7 +13,7 @@ import { ViewTracker } from "@/components/ViewTracker";
 import { api } from "@/lib/api";
 import { formatDate, formatMonthYear, formatPrice, timeAgo } from "@/lib/format";
 import { DELIVERY_OPTIONS, SHIPPING_FEE_OPTIONS } from "@/lib/listingQuery";
-import { categoryPath, CONSIGN_PATH, listingPath, parseListingSeq, SITE_NAME, SITE_URL } from "@/lib/site";
+import { categoryPath, CONSIGN_PATH, listingPath, LOGO_PATH, pageOpenGraph, parseListingSeq, SITE_NAME, SITE_URL } from "@/lib/site";
 import type { ListingAttributeValue, ListingDetail } from "@/lib/types";
 import { loginUrl } from "@/lib/loginReason";
 
@@ -39,14 +39,13 @@ export async function generateMetadata({ params }: PageProps<"/tin/[slug]">): Pr
     title: `${listing.title} – ${formatPrice(listing.price)}`,
     description,
     alternates: { canonical: listingPath(listing) },
-    openGraph: {
-      type: "website",
+    openGraph: pageOpenGraph({
       title: `${listing.title} – ${formatPrice(listing.price)}`,
       description,
-      url: listingPath(listing),
+      path: listingPath(listing),
+      // Tin không có ảnh: dùng ảnh mặc định của web.
       images: image ? [{ url: image, width: listing.images[0].width, height: listing.images[0].height, alt: listing.title }] : undefined,
-    },
-    twitter: { card: image ? "summary_large_image" : "summary" },
+    }),
   };
 }
 
@@ -97,6 +96,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
   const loginHref = loginUrl(path, "lien-he");
   const size = listing.attributes.find((a) => a.code === "size" || a.code === "shoe_size")?.values[0];
   const condition = listing.attributes.find((a) => a.code === "condition")?.values[0];
+  const brand = listing.attributes.find((a) => a.code === "brand")?.values[0];
   const category = listing.breadcrumb.at(-1);
   const strong = listing.buyerWarningLevel === "strong";
   const sold = listing.status === "Sold";
@@ -110,6 +110,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
       description: listing.description,
       image: listing.images.map((i) => i.large),
       category: category?.name,
+      ...(brand ? { brand: { "@type": "Brand", name: brand } } : {}),
       url,
       offers: {
         "@type": "Offer",
@@ -119,7 +120,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
         availability: sold ? "https://schema.org/SoldOut" : expired ? "https://schema.org/Discontinued" : "https://schema.org/InStock",
         itemCondition: condition === "Mới còn tag" ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
         seller: shopMode
-          ? { "@type": "Organization", name: SITE_NAME, url: SITE_URL }
+          ? { "@type": "Organization", "@id": `${SITE_URL}/#store`, name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}${LOGO_PATH}` }
           : { "@type": "Person", name: listing.seller.displayName },
       },
     },
