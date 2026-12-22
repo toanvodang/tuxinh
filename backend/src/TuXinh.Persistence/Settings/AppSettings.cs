@@ -155,6 +155,68 @@ public static class SettingKeys
     /// Rỗng = dùng Zalo của shop nếu đó là SĐT; cả hai rỗng thì vẫn dùng liên hệ của tài khoản đăng tin.
     /// </summary>
     public const string ShopPhone = "shop.phone";
+
+    /// <summary>Địa chỉ cửa hàng (một dòng, tối đa 200 ký tự): hiện ở chân trang kèm bản đồ Google. Rỗng = ẩn.</summary>
+    public const string ShopAddress = "shop.address";
+
+    /// <summary>Giờ mở cửa (chữ tự do, một dòng, tối đa 100 ký tự, vd "9:00 – 21:00, thứ 2 – chủ nhật"): chân trang. Rỗng = ẩn.</summary>
+    public const string ShopHours = "shop.hours";
+
+    /// <summary>
+    /// Thông tin hộ kinh doanh / người bán công bố ở chân trang (NĐ 52/2013, sửa bởi NĐ 85/2021):
+    /// {name, regNo, regIssued, taxCode}. Trường rỗng = ẩn; cả bốn rỗng = ẩn cả dòng.
+    /// </summary>
+    public const string ShopBusiness = "shop.business";
+
+    /// <summary>Link trang Facebook của shop (https://facebook.com/...), phần Liên hệ ở chân trang. Rỗng = ẩn.</summary>
+    public const string ShopFacebook = "shop.facebook";
+
+    /// <summary>Link kênh TikTok của shop (https://www.tiktok.com/@...), phần Liên hệ ở chân trang. Rỗng = ẩn.</summary>
+    public const string ShopTiktok = "shop.tiktok";
+}
+
+/// <summary>Chuẩn hoá link mạng xã hội của shop: chỉ nhận https:// đúng tên miền (chống chèn link lạ vào chân trang).</summary>
+public static class SocialLink
+{
+    public static readonly string[] FacebookHosts = ["facebook.com", "fb.com", "fb.me"];
+    public static readonly string[] TiktokHosts = ["tiktok.com"];
+
+    /// <summary>Link đã chuẩn hoá; chuỗi rỗng = tắt; null = không hợp lệ. Thiếu "https://" thì tự thêm.</summary>
+    public static string? Normalize(string? input, string[] hosts)
+    {
+        var value = input?.Trim() ?? string.Empty;
+        if (value.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (!value.Contains("://", StringComparison.Ordinal))
+        {
+            value = "https://" + value;
+        }
+
+        if (value.Length > 200
+            || !Uri.TryCreate(value, UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps
+            || !string.IsNullOrEmpty(uri.UserInfo)
+            || !hosts.Any(h => uri.Host.Equals(h, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + h, StringComparison.OrdinalIgnoreCase))
+            || uri.AbsolutePath.Length <= 1)
+        {
+            return null;
+        }
+
+        // Giữ query (facebook.com/profile.php?id=...), bỏ phần #...
+        return string.IsNullOrEmpty(uri.Query) ? uri.GetLeftPart(UriPartial.Path).TrimEnd('/') : uri.GetLeftPart(UriPartial.Query);
+    }
+}
+
+/// <param name="Name">Tên hộ kinh doanh (vd "Hộ kinh doanh Tủ Xinh").</param>
+/// <param name="RegNo">Số giấy chứng nhận đăng ký hộ kinh doanh.</param>
+/// <param name="RegIssued">Ngày cấp và nơi cấp, chữ tự do (vd "12/01/2027, UBND phường X, TP.HCM").</param>
+/// <param name="TaxCode">Mã số thuế: 10 số, hoặc 10 số + "-" + 3 số.</param>
+public sealed record BusinessInfoSetting(string Name = "", string RegNo = "", string RegIssued = "", string TaxCode = "")
+{
+    public bool IsEmpty => Name.Length == 0 && RegNo.Length == 0 && RegIssued.Length == 0 && TaxCode.Length == 0;
 }
 
 /// <summary>Chuẩn hoá Zalo của shop: nhận SĐT Việt Nam 10 số (bỏ khoảng trắng, dấu chấm, gạch) hoặc link https://zalo.me/....</summary>
@@ -284,6 +346,11 @@ internal sealed class PlatformSeeder(TimeProvider clock) : IDataSeeder
             [SettingKeys.AdminMfaHours] = "12",
             [SettingKeys.ShopZalo] = "\"\"",
             [SettingKeys.ShopPhone] = "\"\"",
+            [SettingKeys.ShopAddress] = "\"\"",
+            [SettingKeys.ShopHours] = "\"\"",
+            [SettingKeys.ShopFacebook] = "\"\"",
+            [SettingKeys.ShopTiktok] = "\"\"",
+            [SettingKeys.ShopBusiness] = """{"name":"","regNo":"","regIssued":"","taxCode":""}""",
         };
 
         var existing = await db.Set<AppSetting>().Select(s => s.Key).ToListAsync(ct);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { adminFetch, errorText, type PlatformSettings } from "@/lib/admin";
+import type { BusinessInfo } from "@/lib/types";
 import { useAdminRole } from "./AdminShell";
 import { Message } from "./shared";
 
@@ -157,6 +158,62 @@ export function SettingsAdmin() {
           {errors.shopZalo ? <p className="field-error">{errors.shopZalo[0]}</p> : <p className="hint">Để trống thì ẩn nút.</p>}
         </div>
         <div className="form-row">
+          <label htmlFor="shopAddress">Địa chỉ shop (phần Liên hệ và bản đồ ở chân trang)</label>
+          <input
+            id="shopAddress"
+            className="field"
+            placeholder="Số nhà, đường, phường/xã, tỉnh/thành"
+            value={s.shopAddress ?? ""}
+            maxLength={200}
+            onChange={(e) => set("shopAddress", e.target.value)}
+            aria-invalid={!!errors.shopAddress}
+          />
+          {errors.shopAddress ? <p className="field-error">{errors.shopAddress[0]}</p> : <p className="hint">Ghi đủ để Google Maps tìm đúng chỗ. Để trống thì ẩn địa chỉ và bản đồ.</p>}
+        </div>
+        <div className="form-row">
+          <label htmlFor="shopHours">Giờ mở cửa (phần Liên hệ ở chân trang)</label>
+          <input
+            id="shopHours"
+            className="field"
+            placeholder="9:00 – 21:00, thứ 2 – chủ nhật"
+            value={s.shopHours ?? ""}
+            maxLength={100}
+            onChange={(e) => set("shopHours", e.target.value)}
+            aria-invalid={!!errors.shopHours}
+          />
+          {errors.shopHours ? <p className="field-error">{errors.shopHours[0]}</p> : <p className="hint">Để trống thì ẩn.</p>}
+        </div>
+        <div className="form-row">
+          <label htmlFor="shopFacebook">Facebook của shop (chân trang)</label>
+          <input
+            id="shopFacebook"
+            className="field"
+            type="url"
+            inputMode="url"
+            placeholder="https://facebook.com/tuxinh"
+            value={s.shopFacebook ?? ""}
+            maxLength={200}
+            onChange={(e) => set("shopFacebook", e.target.value)}
+            aria-invalid={!!errors.shopFacebook}
+          />
+          {errors.shopFacebook ? <p className="field-error">{errors.shopFacebook[0]}</p> : <p className="hint">Dán link trang Facebook. Để trống thì ẩn.</p>}
+        </div>
+        <div className="form-row">
+          <label htmlFor="shopTiktok">TikTok của shop (chân trang)</label>
+          <input
+            id="shopTiktok"
+            className="field"
+            type="url"
+            inputMode="url"
+            placeholder="https://www.tiktok.com/@tuxinh"
+            value={s.shopTiktok ?? ""}
+            maxLength={200}
+            onChange={(e) => set("shopTiktok", e.target.value)}
+            aria-invalid={!!errors.shopTiktok}
+          />
+          {errors.shopTiktok ? <p className="field-error">{errors.shopTiktok[0]}</p> : <p className="hint">Dán link kênh TikTok. Để trống thì ẩn.</p>}
+        </div>
+        <div className="form-row">
           <label htmlFor="minver">Mức xác thực tối thiểu để đăng tin</label>
           <select id="minver" className="field" value={s.minVerificationToPost} onChange={(e) => set("minVerificationToPost", e.target.value as PlatformSettings["minVerificationToPost"])}>
             <option value="none">Không cần</option>
@@ -175,6 +232,32 @@ export function SettingsAdmin() {
       </fieldset>
 
       <fieldset className="admin-card settings-grid" disabled={readOnly}>
+        <legend>Thông tin hộ kinh doanh (chân trang)</legend>
+        <p className="hint" style={{ gridColumn: "1 / -1", margin: 0 }}>
+          Ô nào để trống thì không hiện; để trống hết thì ẩn cả dòng này ở chân trang.
+        </p>
+        {BUSINESS_FIELDS.map((f) => {
+          const error = errors[`shopBusiness.${f.key}`]?.[0];
+          return (
+            <div className="form-row" key={f.key}>
+              <label htmlFor={`biz-${f.key}`}>{f.label}</label>
+              <input
+                id={`biz-${f.key}`}
+                className="field"
+                placeholder={f.placeholder}
+                inputMode={f.key === "taxCode" ? "numeric" : undefined}
+                maxLength={f.max}
+                value={s.shopBusiness?.[f.key] ?? ""}
+                onChange={(e) => set("shopBusiness", { ...EMPTY_BUSINESS, ...s.shopBusiness, [f.key]: e.target.value })}
+                aria-invalid={!!error}
+              />
+              {error && <p className="field-error">{error}</p>}
+            </div>
+          );
+        })}
+      </fieldset>
+
+      <fieldset className="admin-card settings-grid" disabled={readOnly}>
         <legend>“HOT hôm nay”, bảo mật</legend>
         <NumField ro={readOnly} errors={errors} k="hotWeights.view" path="hotWeights" label="Hệ số lượt xem" value={s.hotWeights.view} onChange={(v) => set("hotWeights", { ...s.hotWeights, view: v })} />
         <NumField ro={readOnly} errors={errors} k="hotWeights.favorite" path="hotWeights" label="Hệ số lượt lưu" value={s.hotWeights.favorite} onChange={(v) => set("hotWeights", { ...s.hotWeights, favorite: v })} />
@@ -190,6 +273,15 @@ export function SettingsAdmin() {
     </form>
   );
 }
+
+const EMPTY_BUSINESS: BusinessInfo = { name: "", regNo: "", regIssued: "", taxCode: "" };
+
+const BUSINESS_FIELDS: { key: keyof BusinessInfo; label: string; placeholder: string; max: number }[] = [
+  { key: "name", label: "Tên hộ kinh doanh", placeholder: "Hộ kinh doanh Tủ Xinh", max: 150 },
+  { key: "regNo", label: "Số giấy chứng nhận đăng ký hộ kinh doanh", placeholder: "41A8012345", max: 50 },
+  { key: "regIssued", label: "Ngày cấp, nơi cấp", placeholder: "12/01/2027, UBND phường …, TP.HCM", max: 150 },
+  { key: "taxCode", label: "Mã số thuế", placeholder: "0312345678", max: 14 },
+];
 
 function NumField({
   k,

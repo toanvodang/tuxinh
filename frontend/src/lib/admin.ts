@@ -1,4 +1,5 @@
 import { ApiError, apiFetch } from "./client";
+import type { BusinessInfo } from "./types";
 
 /** Kiểu dữ liệu trang quản trị (mục 7). Khớp DTO bên API (TuXinh.Modules.*.Admin*). */
 
@@ -199,6 +200,15 @@ export type PlatformSettings = {
   shopZalo: string;
   /** SĐT shop: nút Gọi trên mọi tin (chế độ chỉ shop). Rỗng = dùng Zalo của shop nếu là SĐT. */
   shopPhone: string;
+  /** Địa chỉ cửa hàng: hiện ở chân trang kèm bản đồ Google. Rỗng = ẩn. */
+  shopAddress: string;
+  /** Giờ mở cửa, chữ tự do (vd "9:00 – 21:00, thứ 2 – chủ nhật"). Rỗng = ẩn. */
+  shopHours: string;
+  /** Thông tin hộ kinh doanh ở chân trang; để trống hết thì ẩn. */
+  shopBusiness: BusinessInfo;
+  /** Link trang Facebook / kênh TikTok của shop (chân trang). Rỗng = ẩn. */
+  shopFacebook: string;
+  shopTiktok: string;
   watermark: boolean;
   adminMfaHours: number;
   legalTermsVersion?: string;

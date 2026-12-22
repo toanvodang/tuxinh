@@ -189,7 +189,26 @@ export type Banner = { id: string; title: string; imageUrl: string; imageUrlSmal
 
 /** postingOpen: người dùng thường được đăng tin; false = chỉ shop (tài khoản quản trị) đăng — ẩn nút "Đăng tin". */
 /** shopZaloUrl: link Zalo của shop (cấu hình shop.zalo), null = chưa cấu hình. */
-export type SiteContent = { headerMenu: MenuLink[]; footerMenu: MenuLink[]; homeBanners: Banner[]; postingOpen: boolean; shopZaloUrl?: string | null };
+/** shopPhone / shopAddress: phần Liên hệ ở chân trang (shop.phone, shop.address), null = ẩn dòng đó. */
+export type SiteContent = {
+  headerMenu: MenuLink[];
+  footerMenu: MenuLink[];
+  homeBanners: Banner[];
+  postingOpen: boolean;
+  shopZaloUrl?: string | null;
+  shopPhone?: string | null;
+  shopAddress?: string | null;
+  /** Giờ mở cửa (shop.hours), chữ tự do; null = ẩn. */
+  shopHours?: string | null;
+  /** Thông tin hộ kinh doanh (shop.business); null = chưa điền → ẩn. Từng trường rỗng thì ẩn trường đó. */
+  shopBusiness?: BusinessInfo | null;
+  /** Link Facebook / TikTok của shop; null = ẩn. */
+  shopFacebook?: string | null;
+  shopTiktok?: string | null;
+};
+
+/** regIssued: ngày cấp + nơi cấp, chữ tự do. taxCode: 10 số hoặc 10 số-3 số. */
+export type BusinessInfo = { name: string; regNo: string; regIssued: string; taxCode: string };
 
 export type ContentPage = {
   slug: string;

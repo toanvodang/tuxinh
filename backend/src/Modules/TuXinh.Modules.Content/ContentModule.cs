@@ -28,7 +28,24 @@ public sealed record MenuItemDto(string Label, string Url);
 
 /// <param name="PostingOpen">Người dùng thường được đăng tin (listing.posting_mode = "everyone"); false = chỉ shop đăng → ẩn nút "Đăng tin".</param>
 /// <param name="ShopZaloUrl">Link Zalo của shop (cấu hình shop.zalo), null = chưa cấu hình → web không hiện nút "Nhắn Zalo".</param>
-public sealed record SiteContentDto(IReadOnlyList<MenuItemDto> HeaderMenu, IReadOnlyList<MenuItemDto> FooterMenu, IReadOnlyList<BannerDto> HomeBanners, bool PostingOpen, string? ShopZaloUrl);
+/// <param name="ShopPhone">SĐT shop cho phần Liên hệ ở chân trang (shop.phone, trống thì shop.zalo nếu là SĐT); null = ẩn.</param>
+/// <param name="ShopAddress">Địa chỉ shop (shop.address) cho phần Liên hệ + bản đồ; null = ẩn.</param>
+/// <param name="ShopHours">Giờ mở cửa (shop.hours) cho phần Liên hệ; null = ẩn.</param>
+/// <param name="ShopFacebook">Link Facebook của shop (shop.facebook); null = ẩn.</param>
+/// <param name="ShopTiktok">Link TikTok của shop (shop.tiktok); null = ẩn.</param>
+/// <param name="ShopBusiness">Thông tin hộ kinh doanh (shop.business) ở chân trang; null = chưa điền gì → ẩn.</param>
+public sealed record SiteContentDto(
+    IReadOnlyList<MenuItemDto> HeaderMenu,
+    IReadOnlyList<MenuItemDto> FooterMenu,
+    IReadOnlyList<BannerDto> HomeBanners,
+    bool PostingOpen,
+    string? ShopZaloUrl,
+    string? ShopPhone = null,
+    string? ShopAddress = null,
+    string? ShopHours = null,
+    BusinessInfoSetting? ShopBusiness = null,
+    string? ShopFacebook = null,
+    string? ShopTiktok = null);
 
 public sealed record AdminPageRow(Guid Id, string Slug, string Title, string? LegalDocument, int CurrentVersion, DateTimeOffset UpdatedAt);
 
@@ -163,7 +180,13 @@ internal sealed partial class ContentService(
             menu.Where(m => m.Location == "footer").Select(m => new MenuItemDto(m.Label, m.Url)).ToList(),
             banners.Select(ToDto).ToList(),
             await settings.GetAsync(SettingKeys.PostingMode, PostingModes.Staff, ct) == PostingModes.Everyone,
-            ShopZalo.ToUrl(await settings.GetAsync(SettingKeys.ShopZalo, string.Empty, ct)));
+            ShopZalo.ToUrl(await settings.GetAsync(SettingKeys.ShopZalo, string.Empty, ct)),
+            ShopZalo.Contact(await settings.GetAsync(SettingKeys.ShopPhone, string.Empty, ct), await settings.GetAsync(SettingKeys.ShopZalo, string.Empty, ct))?.Phone,
+            await settings.GetAsync(SettingKeys.ShopAddress, string.Empty, ct) is { Length: > 0 } address ? address : null,
+            await settings.GetAsync(SettingKeys.ShopHours, string.Empty, ct) is { Length: > 0 } hours ? hours : null,
+            await settings.GetAsync(SettingKeys.ShopBusiness, new BusinessInfoSetting(), ct) is { IsEmpty: false } business ? business : null,
+            SocialLink.Normalize(await settings.GetAsync(SettingKeys.ShopFacebook, string.Empty, ct), SocialLink.FacebookHosts) is { Length: > 0 } fb ? fb : null,
+            SocialLink.Normalize(await settings.GetAsync(SettingKeys.ShopTiktok, string.Empty, ct), SocialLink.TiktokHosts) is { Length: > 0 } tt ? tt : null);
     }
 
     public async Task<PageDto?> GetPageAsync(string slug, int? version, CancellationToken ct)

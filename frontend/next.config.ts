@@ -27,7 +27,8 @@ const csp = [
   `img-src 'self' data: blob: ${imageUrl} https://i.ytimg.com${ga.img}`,
   "font-src 'self'",
   `connect-src 'self' ${apiUrl}${ga.connect}`,
-  `frame-src https://www.youtube-nocookie.com ${turnstile}`,
+  // www.google.com: bản đồ địa chỉ shop ở chân trang (Google Maps nhúng, không cần API key).
+  `frame-src https://www.youtube-nocookie.com https://www.google.com ${turnstile}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
