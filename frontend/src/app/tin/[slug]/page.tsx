@@ -49,6 +49,34 @@ export async function generateMetadata({ params }: PageProps<"/tin/[slug]">): Pr
   };
 }
 
+/**
+ * Chính sách đổi trả của shop theo Điều khoản mục 7: trả trong 3 ngày kể từ khi nhận; hàng khác mô tả thì shop chịu
+ * phí gửi trả, không vừa ý thì khách tự chịu phí. Đổi chính sách trong Điều khoản thì sửa ở đây cho khớp.
+ */
+const SHOP_RETURN_POLICY = {
+  "@type": "MerchantReturnPolicy",
+  applicableCountry: "VN",
+  returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+  merchantReturnDays: 3,
+  returnMethod: "https://schema.org/ReturnByMail",
+  refundType: "https://schema.org/FullRefund",
+  itemDefectReturnFees: "https://schema.org/FreeReturn",
+  customerRemorseReturnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
+};
+
+/** Giao hàng miễn phí trong Việt Nam (tin ghi "Người bán trả"). Điều khoản mục 6: giao thường 2–5 ngày tổng cộng
+ *  (chuẩn bị 0–1 ngày + vận chuyển 2–4 ngày). */
+const FREE_SHIPPING = {
+  "@type": "OfferShippingDetails",
+  shippingDestination: { "@type": "DefinedRegion", addressCountry: "VN" },
+  shippingRate: { "@type": "MonetaryAmount", value: 0, currency: "VND" },
+  deliveryTime: {
+    "@type": "ShippingDeliveryTime",
+    handlingTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 1, unitCode: "DAY" },
+    transitTime: { "@type": "QuantitativeValue", minValue: 2, maxValue: 4, unitCode: "DAY" },
+  },
+};
+
 function AttributeRows({ attributes }: { attributes: ListingAttributeValue[] }) {
   const shownAsTag = new Set(["size", "shoe_size", "condition"]);
   const measurements = attributes.filter((a) => a.group === "measurements");
@@ -97,6 +125,7 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
   const size = listing.attributes.find((a) => a.code === "size" || a.code === "shoe_size")?.values[0];
   const condition = listing.attributes.find((a) => a.code === "condition")?.values[0];
   const brand = listing.attributes.find((a) => a.code === "brand")?.values[0];
+  const ships = listing.delivery.some((d) => d === "cod" || d === "prepaid");
   const category = listing.breadcrumb.at(-1);
   const strong = listing.buyerWarningLevel === "strong";
   const sold = listing.status === "Sold";
@@ -119,6 +148,10 @@ export default async function ListingPage({ params }: PageProps<"/tin/[slug]">) 
         url,
         availability: sold ? "https://schema.org/SoldOut" : expired ? "https://schema.org/Discontinued" : "https://schema.org/InStock",
         itemCondition: condition === "Mới còn tag" ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
+        // Chế độ chỉ shop: chính sách của Tủ Xinh (Điều khoản mục 6–7). Mở sàn lại thì mỗi người bán tự quyết nên bỏ.
+        ...(shopMode ? { hasMerchantReturnPolicy: SHOP_RETURN_POLICY } : {}),
+        // Chỉ khai báo phí ship khi cố định: tin freeship → 0 đ. Người mua trả / thoả thuận: phí tuỳ nơi nhận nên bỏ.
+        ...(shopMode && ships && listing.shippingFee === "seller" ? { shippingDetails: FREE_SHIPPING } : {}),
         seller: shopMode
           ? { "@type": "Organization", "@id": `${SITE_URL}/#store`, name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}${LOGO_PATH}` }
           : { "@type": "Person", name: listing.seller.displayName },
